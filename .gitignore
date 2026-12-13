@@ -1,13 +1,13 @@
 
-# Visual Studio 作業用ファイル
+# Visual Studio 菴懈･ｭ逕ｨ繝輔ぃ繧､繝ｫ
 .vs/
 *.suo
 *.user
 
-# ビルド生成ファイル
+# 繝薙Ν繝臥函謌舌ヵ繧｡繧､繝ｫ
 bin/
 obj/
 
-# Windows システムファイル
+# Windows 繧ｷ繧ｹ繝�繝繝輔ぃ繧､繝ｫ
 Thumbs.db
 Desktop.ini

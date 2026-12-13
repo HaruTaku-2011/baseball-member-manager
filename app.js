@@ -1,68 +1,68 @@
 
 // ========================================
-// ’è”’è‹`
+// å®šæ•°å®šç¾©
 // ========================================
 const DB_NAME = "BaseballMemberManager";
 const DB_VERSION = 1;
 const STORE_NAME = "TestData";
 
 // ========================================
-// •Ï”’è‹`
+// å¤‰æ•°å®šç¾©
 // ========================================
 let db = null;
 
 // ========================================
-// ‰Šú‰»ˆ—
+// åˆæœŸåŒ–å‡¦ç†
 // ========================================
 document.addEventListener("DOMContentLoaded", async () => {
 
-    // ƒlƒbƒgƒ[ƒNó‘Ô‚Ì•\¦
+    // ãƒãƒƒãƒˆãƒ¯ãƒ¼ã‚¯çŠ¶æ…‹ã®è¡¨ç¤º
     updateNetworkStatus();
 
-    // ƒlƒbƒgƒ[ƒNó‘Ô•ÏXƒCƒxƒ“ƒg‚Ì“o˜^
+    // ãƒãƒƒãƒˆãƒ¯ãƒ¼ã‚¯çŠ¶æ…‹å¤‰æ›´ã‚¤ãƒ™ãƒ³ãƒˆã®ç™»éŒ²
     window.addEventListener("online", updateNetworkStatus);
     window.addEventListener("offline", updateNetworkStatus);
 
-    // ƒ{ƒ^ƒ“ƒCƒxƒ“ƒg‚Ì“o˜^
+    // ãƒœã‚¿ãƒ³ã‚¤ãƒ™ãƒ³ãƒˆã®ç™»éŒ²
     document.getElementById("saveButton")
         .addEventListener("click", saveData);
 
     document.getElementById("loadButton")
         .addEventListener("click", loadData);
 
-    // ƒf[ƒ^ƒx[ƒX‚Ì‰Šú‰»
+    // ãƒ‡ãƒ¼ã‚¿ãƒ™ãƒ¼ã‚¹ã®åˆæœŸåŒ–
     try {
         await initializeDB();
         document.getElementById("dbStatus").textContent =
-            "‰Šú‰»¬Œ÷";
+            "åˆæœŸåŒ–æˆåŠŸ";
     } catch (error) {
         document.getElementById("dbStatus").textContent =
-            "‰Šú‰»¸”s";
+            "åˆæœŸåŒ–å¤±æ•—";
         console.error(error);
     }
 
-    // Service Worker‚Ì“o˜^
+    // Service Workerã®ç™»éŒ²
     registerServiceWorker();
 });
 
 // ========================================
-// ƒlƒbƒgƒ[ƒNó‘Ô•\¦
+// ãƒãƒƒãƒˆãƒ¯ãƒ¼ã‚¯çŠ¶æ…‹è¡¨ç¤º
 // ========================================
 function updateNetworkStatus() {
 
     const status = document.getElementById("networkStatus");
 
     if (navigator.onLine) {
-        status.textContent = "ƒIƒ“ƒ‰ƒCƒ“";
+        status.textContent = "ã‚ªãƒ³ãƒ©ã‚¤ãƒ³";
         status.style.color = "green";
     } else {
-        status.textContent = "ƒIƒtƒ‰ƒCƒ“";
+        status.textContent = "ã‚ªãƒ•ãƒ©ã‚¤ãƒ³";
         status.style.color = "red";
     }
 }
 
 // ========================================
-// ƒf[ƒ^ƒx[ƒX‰Šú‰»
+// ãƒ‡ãƒ¼ã‚¿ãƒ™ãƒ¼ã‚¹åˆæœŸåŒ–
 // ========================================
 function initializeDB() {
 
@@ -70,7 +70,7 @@ function initializeDB() {
 
         const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-        // ‰‰ñì¬Eƒo[ƒWƒ‡ƒ“XV
+        // åˆå›ä½œæˆãƒ»ãƒãƒ¼ã‚¸ãƒ§ãƒ³æ›´æ–°æ™‚
         request.onupgradeneeded = (event) => {
 
             const database = event.target.result;
@@ -82,13 +82,13 @@ function initializeDB() {
             }
         };
 
-        // ‰Šú‰»¬Œ÷
+        // åˆæœŸåŒ–æˆåŠŸ
         request.onsuccess = (event) => {
             db = event.target.result;
             resolve();
         };
 
-        // ‰Šú‰»¸”s
+        // åˆæœŸåŒ–å¤±æ•—
         request.onerror = () => {
             reject(request.error);
         };
@@ -96,12 +96,12 @@ function initializeDB() {
 }
 
 // ========================================
-// ƒf[ƒ^•Û‘¶
+// ãƒ‡ãƒ¼ã‚¿ä¿å­˜
 // ========================================
 function saveData() {
 
     if (!db) {
-        alert("ƒf[ƒ^ƒx[ƒX‚ª‰Šú‰»‚³‚ê‚Ä‚¢‚Ü‚¹‚ñB");
+        alert("ãƒ‡ãƒ¼ã‚¿ãƒ™ãƒ¼ã‚¹ãŒåˆæœŸåŒ–ã•ã‚Œã¦ã„ã¾ã›ã‚“ã€‚");
         return;
     }
 
@@ -117,28 +117,28 @@ function saveData() {
         value: value
     });
 
-    // •Û‘¶Š®—¹
+    // ä¿å­˜å®Œäº†
     transaction.oncomplete = () => {
-        alert("ƒf[ƒ^‚ğ•Û‘¶‚µ‚Ü‚µ‚½B");
+        alert("ãƒ‡ãƒ¼ã‚¿ã‚’ä¿å­˜ã—ã¾ã—ãŸã€‚");
     };
 
-    // •Û‘¶¸”s
+    // ä¿å­˜å¤±æ•—
     transaction.onerror = () => {
-        alert("ƒf[ƒ^‚Ì•Û‘¶‚É¸”s‚µ‚Ü‚µ‚½B");
+        alert("ãƒ‡ãƒ¼ã‚¿ã®ä¿å­˜ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
     };
 
     transaction.onabort = () => {
-        console.error("•Û‘¶ˆ—‚ª’†’f‚³‚ê‚Ü‚µ‚½B");
+        console.error("ä¿å­˜å‡¦ç†ãŒä¸­æ–­ã•ã‚Œã¾ã—ãŸã€‚");
     };
 }
 
 // ========================================
-// ƒf[ƒ^“Ç‚İ‚İ
+// ãƒ‡ãƒ¼ã‚¿èª­ã¿è¾¼ã¿
 // ========================================
 function loadData() {
 
     if (!db) {
-        alert("ƒf[ƒ^ƒx[ƒX‚ª‰Šú‰»‚³‚ê‚Ä‚¢‚Ü‚¹‚ñB");
+        alert("ãƒ‡ãƒ¼ã‚¿ãƒ™ãƒ¼ã‚¹ãŒåˆæœŸåŒ–ã•ã‚Œã¦ã„ã¾ã›ã‚“ã€‚");
         return;
     }
 
@@ -149,48 +149,48 @@ function loadData() {
 
     const request = store.get(1);
 
-    // “Ç‚İ‚İ¬Œ÷
+    // èª­ã¿è¾¼ã¿æˆåŠŸ
     request.onsuccess = () => {
 
         if (request.result) {
             document.getElementById("inputData").value =
                 request.result.value;
 
-            alert("ƒf[ƒ^‚ğ“Ç‚İ‚İ‚Ü‚µ‚½B");
+            alert("ãƒ‡ãƒ¼ã‚¿ã‚’èª­ã¿è¾¼ã¿ã¾ã—ãŸã€‚");
         } else {
-            alert("•Û‘¶ƒf[ƒ^‚ª‚ ‚è‚Ü‚¹‚ñB");
+            alert("ä¿å­˜ãƒ‡ãƒ¼ã‚¿ãŒã‚ã‚Šã¾ã›ã‚“ã€‚");
         }
     };
 
-    // “Ç‚İ‚İ¸”s
+    // èª­ã¿è¾¼ã¿å¤±æ•—
     request.onerror = () => {
-        alert("ƒf[ƒ^‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½B");
+        alert("ãƒ‡ãƒ¼ã‚¿ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
     };
 }
 
 // ========================================
-// Service Worker“o˜^
+// Service Workerç™»éŒ²
 // ========================================
 async function registerServiceWorker() {
 
     const status = document.getElementById("swStatus");
 
     if (!("serviceWorker" in navigator)) {
-        status.textContent = "–¢‘Î‰";
+        status.textContent = "æœªå¯¾å¿œ";
         return;
     }
 
     try {
         await navigator.serviceWorker.register("./sw.js");
 
-        // Service Worker‚Ì—LŒø‰»‚ğŠm”F
+        // Service Workerã®æœ‰åŠ¹åŒ–ã‚’ç¢ºèª
         await navigator.serviceWorker.ready;
 
-        status.textContent = "“o˜^E—LŒø‰»¬Œ÷";
+        status.textContent = "ç™»éŒ²ãƒ»æœ‰åŠ¹åŒ–æˆåŠŸ";
         status.style.color = "green";
 
     } catch (error) {
-        status.textContent = "“o˜^¸”s";
+        status.textContent = "ç™»éŒ²å¤±æ•—";
         status.style.color = "red";
         console.error(error);
     }

@@ -1,24 +1,24 @@
 
-# manifest.json �ݒ�d�l
+# manifest.json 設定仕様
 
-PWA�Ƃ��ẴA�v���P�[�V���������`����B
+PWAとしてのアプリケーション情報を定義する。
 
-| �ݒ荀��         | �ݒ�l                           | ����
+| 設定項目         | 設定値                           | 説明
 |------------------|----------------------------------|-------------------------------------------|
-| id               | ./                               | �A�v���P�[�V�����̎��ʎq
-| name             | �����o�[���A�v��               | �A�v���P�[�V�����̐�������
-| short_name       | �����o�[���                     | �z�[����ʂȂǂɕ\������Z�k����
-| description      | �w���싅�̃����o�[���Ǘ��A�v�� | �A�v���P�[�V�����̐���
-| lang             | ja                               | �g�p����i���{��j
-| start_url        | ./index.html                     | �A�v���P�[�V�����N������URL
-| scope            | ./                               | �A�v���P�[�V�����Ƃ��Ĉ���URL�͈̔�
-| display          | standalone                       | �u���E�U�̃A�h���X�o�[�Ȃǂ��\���ɂ���
-| orientation      | landscape                        | ����ʂ��w�肷��
-| background_color | #f0f0f0                          | �A�v���P�[�V�����N�����̔w�i�F
-| theme_color      | #ffffff                          | �A�v���P�[�V�����̃e�[�}�J���[
+| id               | ./                               | アプリケーションの識別子
+| name             | メンバー交代アプリ               | アプリケーションの正式名称
+| short_name       | メンバー交代                     | ホーム画面などに表示する短縮名称
+| description      | 学童野球のメンバー交代管理アプリ | アプリケーションの説明
+| lang             | ja                               | 使用言語（日本語）
+| start_url        | ./index.html                     | アプリケーション起動時のURL
+| scope            | ./                               | アプリケーションとして扱うURLの範囲
+| display          | standalone                       | ブラウザのアドレスバーなどを非表示にする
+| orientation      | landscape                        | 横画面を指定する
+| background_color | #f0f0f0                          | アプリケーション起動時の背景色
+| theme_color      | #ffffff                          | アプリケーションのテーマカラー
 
-## ���ӎ���
+## 注意事項
 
-- JSON�̕W���d�l�ł̓R�����g���L�q�ł��Ȃ��B
-- manifest.json��ύX�����ꍇ�́A�{�������X�V���邱�ƁB
-- orientation�ɂ���ʕ����̌Œ�͒[����OS�̎d�l�Ɉˑ�����B
+- JSONの標準仕様ではコメントを記述できない。
+- manifest.jsonを変更した場合は、本資料も更新すること。
+- orientationによる画面方向の固定は端末やOSの仕様に依存する。

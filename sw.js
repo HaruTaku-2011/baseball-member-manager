@@ -1,16 +1,16 @@
 
 // ========================================
-// ’è”’è‹`
+// å®šæ•°å®šç¾©
 // ========================================
 
-// ƒLƒƒƒbƒVƒ…¯•Ê–¼
+// ã‚­ãƒ£ãƒƒã‚·ãƒ¥è­˜åˆ¥å
 const CACHE_PREFIX = "baseball-member-manager-";
 
-// ƒLƒƒƒbƒVƒ…ƒo[ƒWƒ‡ƒ“
-// ƒAƒvƒŠXV‚Éƒo[ƒWƒ‡ƒ“‚ğ•ÏX‚·‚é
+// ã‚­ãƒ£ãƒƒã‚·ãƒ¥ãƒãƒ¼ã‚¸ãƒ§ãƒ³
+// ã‚¢ãƒ—ãƒªæ›´æ–°æ™‚ã«ãƒãƒ¼ã‚¸ãƒ§ãƒ³ã‚’å¤‰æ›´ã™ã‚‹
 const CACHE_NAME = CACHE_PREFIX + "v1";
 
-// ƒLƒƒƒbƒVƒ…‘ÎÛƒtƒ@ƒCƒ‹
+// ã‚­ãƒ£ãƒƒã‚·ãƒ¥å¯¾è±¡ãƒ•ã‚¡ã‚¤ãƒ«
 const CACHE_FILES = [
     "./",
     "./index.html",
@@ -20,25 +20,25 @@ const CACHE_FILES = [
 ];
 
 // ========================================
-// ƒCƒ“ƒXƒg[ƒ‹ˆ—
+// ã‚¤ãƒ³ã‚¹ãƒˆãƒ¼ãƒ«å‡¦ç†
 // ========================================
 self.addEventListener("install", (event) => {
 
-    // ƒIƒtƒ‰ƒCƒ““®ì‚É•K—v‚Èƒtƒ@ƒCƒ‹‚ğ•Û‘¶‚·‚é
+    // ã‚ªãƒ•ãƒ©ã‚¤ãƒ³å‹•ä½œã«å¿…è¦ãªãƒ•ã‚¡ã‚¤ãƒ«ã‚’ä¿å­˜ã™ã‚‹
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then((cache) => {
                 return cache.addAll(CACHE_FILES);
             })
             .then(() => {
-                // V‚µ‚¢Service Worker‚ğ—LŒø‰»‚·‚é
+                // æ–°ã—ã„Service Workerã‚’æœ‰åŠ¹åŒ–ã™ã‚‹
                 return self.skipWaiting();
             })
     );
 });
 
 // ========================================
-// —LŒø‰»ˆ—
+// æœ‰åŠ¹åŒ–å‡¦ç†
 // ========================================
 self.addEventListener("activate", (event) => {
 
@@ -46,7 +46,7 @@ self.addEventListener("activate", (event) => {
         caches.keys()
             .then((cacheNames) => {
 
-                // –{ƒAƒvƒŠ‚Ì‹Œƒo[ƒWƒ‡ƒ“‚ÌƒLƒƒƒbƒVƒ…‚ğíœ
+                // æœ¬ã‚¢ãƒ—ãƒªã®æ—§ãƒãƒ¼ã‚¸ãƒ§ãƒ³ã®ã‚­ãƒ£ãƒƒã‚·ãƒ¥ã‚’å‰Šé™¤
                 return Promise.all(
                     cacheNames
                         .filter((cacheName) => {
@@ -59,23 +59,23 @@ self.addEventListener("activate", (event) => {
                 );
             })
             .then(() => {
-                // Œ»İŠJ‚¢‚Ä‚¢‚éƒy[ƒW‚É‚à“K—p‚·‚é
+                // ç¾åœ¨é–‹ã„ã¦ã„ã‚‹ãƒšãƒ¼ã‚¸ã«ã‚‚é©ç”¨ã™ã‚‹
                 return self.clients.claim();
             })
     );
 });
 
 // ========================================
-// ƒtƒ@ƒCƒ‹æ“¾ˆ—
+// ãƒ•ã‚¡ã‚¤ãƒ«å–å¾—å‡¦ç†
 // ========================================
 self.addEventListener("fetch", (event) => {
 
-    // GETˆÈŠO‚ÌƒŠƒNƒGƒXƒg‚Í‘ÎÛŠO
+    // GETä»¥å¤–ã®ãƒªã‚¯ã‚¨ã‚¹ãƒˆã¯å¯¾è±¡å¤–
     if (event.request.method !== "GET") {
         return;
     }
 
-    // –{ƒAƒvƒŠ‚Ì”ÍˆÍŠO‚Ö‚ÌƒŠƒNƒGƒXƒg‚Í‘ÎÛŠO
+    // æœ¬ã‚¢ãƒ—ãƒªã®ç¯„å›²å¤–ã¸ã®ãƒªã‚¯ã‚¨ã‚¹ãƒˆã¯å¯¾è±¡å¤–
     if (!event.request.url.startsWith(self.registration.scope)) {
         return;
     }
@@ -84,16 +84,16 @@ self.addEventListener("fetch", (event) => {
         caches.open(CACHE_NAME)
             .then(async (cache) => {
 
-                // ƒLƒƒƒbƒVƒ…‚©‚çƒtƒ@ƒCƒ‹‚ğæ“¾‚·‚é
+                // ã‚­ãƒ£ãƒƒã‚·ãƒ¥ã‹ã‚‰ãƒ•ã‚¡ã‚¤ãƒ«ã‚’å–å¾—ã™ã‚‹
                 const response = await cache.match(event.request);
 
-                // ƒLƒƒƒbƒVƒ…‚ª‘¶İ‚·‚éê‡
+                // ã‚­ãƒ£ãƒƒã‚·ãƒ¥ãŒå­˜åœ¨ã™ã‚‹å ´åˆ
                 if (response) {
                     return response;
                 }
 
-                // ƒLƒƒƒbƒVƒ…‚ª‘¶İ‚µ‚È‚¢ê‡‚Í
-                // ƒlƒbƒgƒ[ƒN‚©‚çæ“¾‚·‚é
+                // ã‚­ãƒ£ãƒƒã‚·ãƒ¥ãŒå­˜åœ¨ã—ãªã„å ´åˆã¯
+                // ãƒãƒƒãƒˆãƒ¯ãƒ¼ã‚¯ã‹ã‚‰å–å¾—ã™ã‚‹
                 return fetch(event.request);
             })
     );

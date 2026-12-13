@@ -6,19 +6,89 @@
     <meta charset="UTF-8">
 
     <!-- 端末の画面サイズへの対応 -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <!-- ページタイトル -->
     <title>メンバー交代アプリ</title>
+
+    <!-- PWA設定ファイル -->
+    <link rel="manifest" href="./manifest.json">
+
+    <!-- テーマカラー -->
+    <meta name="theme-color" content="#ffffff">
+
+    <!-- iOSホーム画面表示対応 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="メンバー交代">
+
+    <!-- CSS読み込み -->
+    <link rel="stylesheet" href="./style.css">
+
+    <!-- JavaScript読み込み -->
+    <script src="./app.js" defer></script>
 </head>
+
 <body>
+
+    <!-- アプリタイトル -->
     <h1>メンバー交代アプリ</h1>
+    <p>開発環境 動作確認 Ver.1.0</p>
 
-    <p>開発環境 動作確認</p>
+    <!-- ========================================
+         システム状態確認
+    ========================================= -->
+    <section class="test-area">
 
-    <button onclick="alert('動作確認成功！')">
-        テスト実行
-    </button>
+        <h2>システム状態</h2>
+
+        <p>
+            ネットワーク：
+            <span id="networkStatus" class="status">
+                確認中
+            </span>
+        </p>
+
+        <p>
+            IndexedDB：
+            <span id="dbStatus" class="status">
+                初期化中
+            </span>
+        </p>
+
+        <p>
+            Service Worker：
+            <span id="swStatus" class="status">
+                登録中
+            </span>
+        </p>
+
+    </section>
+
+    <!-- ========================================
+         データ保存・読み込み確認
+    ========================================= -->
+    <section class="test-area">
+
+        <h2>データ保存テスト</h2>
+
+        <!-- テストデータ入力欄 -->
+        <input type="text"
+               id="inputData"
+               placeholder="テストデータを入力"
+               autocomplete="off">
+
+        <!-- データ保存ボタン -->
+        <button id="saveButton">
+            保存
+        </button>
+
+        <!-- データ読み込みボタン -->
+        <button id="loadButton">
+            読み込み
+        </button>
+
+    </section>
+
 </body>
 </html>
-+

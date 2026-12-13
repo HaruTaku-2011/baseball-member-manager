@@ -1,0 +1,13 @@
+{
+    "id": "./",
+    "name": "メンバー交代アプリ",
+    "short_name": "メンバー交代",
+    "description": "学童野球のメンバー交代管理アプリ",
+    "lang": "ja",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "landscape",
+    "background_color": "#f0f0f0",
+    "theme_color": "#ffffff"
+}

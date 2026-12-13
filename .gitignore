@@ -1,0 +1,13 @@
+
+# Visual Studio 作業用ファイル
+.vs/
+*.suo
+*.user
+
+# ビルド生成ファイル
+bin/
+obj/
+
+# Windows システムファイル
+Thumbs.db
+Desktop.ini

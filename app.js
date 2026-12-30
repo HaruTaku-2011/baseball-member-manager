@@ -1745,7 +1745,6 @@ async function initialize() {
     // オフライン動作用サービスワーカーを登録する。
     await registerServiceWorker();
 }
-}
 
 
 /* ============================================================

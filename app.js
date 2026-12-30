@@ -43,7 +43,8 @@ import {
     registerGame,
     loadGames,
     loadGame,
-    deleteGame
+    deleteGame,
+    updateRegisteredPlayers
 } from "./games.js";
 
 /* ============================================================
@@ -278,6 +279,50 @@ const mainElements = {
     // 交代履歴ボタン
     history:
         document.getElementById("game-substitution-history")
+};
+/* ============================================================
+ * ベンチ登録画面用内部変数
+ * ============================================================ */
+
+// ベンチ登録画面で選択中の選手の背番号を保持する。
+// 学年フィルタの変更による表示・非表示に影響されず、
+// 選手の選択状態を維持するために使用する。
+let benchSelectedNumbers = new Set();
+
+
+/* ============================================================
+ * ベンチ登録画面HTML要素取得
+ * ============================================================ */
+
+const benchElements = {
+
+    // ベンチ登録ダイアログ
+    dialog:
+        document.getElementById("game-bench-dialog"),
+
+    // 学年絞り込み領域
+    gradeFilter:
+        document.getElementById("game-bench-grade-filter"),
+
+    // 選手一覧
+    list:
+        document.getElementById("game-bench-register-list"),
+
+    // 選択人数
+    selectedCount:
+        document.getElementById("game-bench-selected-count"),
+
+    // メッセージ表示領域
+    status:
+        document.getElementById("game-bench-register-status"),
+
+    // 登録確定ボタン
+    submit:
+        document.getElementById("game-bench-register-submit"),
+
+    // キャンセルボタン
+    cancel:
+        document.getElementById("game-bench-register-cancel")
 };
 
 /* ============================================================
@@ -1763,6 +1808,37 @@ function registerGameEvents() {
         "click",
         closeGameMain
     );
+
+    // ベンチ登録画面表示ボタン
+    mainElements.benchRegister.addEventListener(
+        "click",
+        openBenchRegister
+    );
+
+    // ベンチ登録確定ボタン
+    benchElements.submit.addEventListener(
+        "click",
+        submitBenchRegister
+    );
+
+    // ベンチ登録キャンセルボタン
+    benchElements.cancel.addEventListener(
+        "click",
+        cancelBenchRegister
+    );
+
+    // Escキーなどによるダイアログ閉鎖イベント
+    benchElements.dialog.addEventListener(
+        "cancel",
+        (event) => {
+
+            // DB保存処理中はダイアログを閉じない。
+            if (isGameBusy) {
+
+                event.preventDefault();
+            }
+        }
+    );
 }
 
 /* ============================================================
@@ -2227,6 +2303,10 @@ function renderGameMain() {
     // ベンチ選手を表示する。
     renderMainBench();
 
+    // 試合前状態の場合のみベンチ登録を許可する。
+    mainElements.benchRegister.disabled =
+        currentGame.status !== GAME_PREPARING;
+
     // メッセージ表示を初期化する。
     showGameMessage(
         mainElements.message,
@@ -2262,6 +2342,478 @@ async function closeGameMain() {
 
     // 試合一覧画面へ戻る。
     await showGameList();
+}
+
+/* ============================================================
+ * ベンチ登録画面表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：ベンチ登録・編集ダイアログを表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function openBenchRegister() {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy ||
+        currentGame === null ||
+        currentGame.status !== GAME_PREPARING ||
+        benchElements.dialog.open) {
+
+        return;
+    }
+
+    // 試合メイン画面のメニューを閉じる。
+    mainElements.menu.open = false;
+
+
+    /* --------------------------------------------------------
+     * 選手選択状態初期化
+     * -------------------------------------------------------- */
+
+    // 現在登録されている参加選手を取得する。
+    const registeredNumbers = new Set(
+        currentGame.registeredPlayers.map(
+            (player) => player.number
+        )
+    );
+
+    // 選手マスタに存在する登録済み選手を
+    // 選択済み状態として初期化する。
+    benchSelectedNumbers = new Set(
+        savedPlayers.filter(
+            (player) => registeredNumbers.has(player.number)
+        ).map(
+            (player) => player.number
+        )
+    );
+
+
+    /* --------------------------------------------------------
+     * ダイアログ表示
+     * -------------------------------------------------------- */
+
+    // 学年絞り込み項目を生成する。
+    createBenchGradeFilters();
+
+    // ベンチ登録選手一覧を表示する。
+    renderBenchRegisterList();
+
+    // メッセージを初期化する。
+    showGameMessage(
+        benchElements.status,
+        ""
+    );
+
+    // 操作可能状態を更新する。
+    updateBenchRegisterControls();
+
+    // ベンチ登録ダイアログを表示する。
+    benchElements.dialog.showModal();
+}
+
+
+/* ============================================================
+ * 学年絞り込み項目生成処理
+ * ============================================================ */
+
+/**
+ * 概要   ：ベンチ登録画面の学年別チェックボックスを
+ *          生成する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ *
+ * 備考   ：初期状態では全学年を表示対象とする。
+ *          年少・年中・年長は幼児にまとめる。
+ */
+function createBenchGradeFilters() {
+
+    // 既存の絞り込み項目を削除する。
+    benchElements.gradeFilter.replaceChildren();
+
+    // 絞り込み対象学年一覧を生成する。
+    // 小学生の学年名称は共通定義から取得する。
+    const gradeNames = [
+        "幼児",
+        ...GRADE_LIST.filter(
+            (grade) => grade >= 1
+        ).map(
+            (grade) => GRADE_NAMES[grade]
+        ),
+        "卒業"
+    ];
+
+
+    /* --------------------------------------------------------
+     * 学年別チェックボックス生成
+     * -------------------------------------------------------- */
+
+    for (const gradeName of gradeNames) {
+
+        // 選択項目を生成する。
+        const label = document.createElement("label");
+
+        // チェックボックスを生成する。
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+
+        checkbox.value = gradeName;
+
+        // 初期状態では全学年を表示する。
+        checkbox.checked = true;
+
+        // 表示対象学年が変更された場合は一覧を更新する。
+        checkbox.addEventListener("change", () => {
+
+            renderBenchRegisterList();
+        });
+
+        // チェックボックスを選択項目へ追加する。
+        label.appendChild(checkbox);
+
+        // 学年名称を表示する。
+        const name = document.createElement("span");
+
+        name.textContent = gradeName;
+
+        label.appendChild(name);
+
+        // 学年絞り込み領域へ追加する。
+        benchElements.gradeFilter.appendChild(label);
+    }
+}
+
+
+/* ============================================================
+ * 選択人数表示更新処理
+ * ============================================================ */
+
+/**
+ * 概要   ：ベンチ登録画面の選択済み選手数を表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ *
+ * 備考   ：学年絞り込みで非表示となっている選手も
+ *          選択人数に含める。
+ */
+function updateBenchSelectedCount() {
+
+    benchElements.selectedCount.textContent =
+        `選択中：${benchSelectedNumbers.size}人`;
+}
+
+
+/* ============================================================
+ * ベンチ登録選手一覧表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：選手マスタから絞り込み条件に一致する選手を
+ *          抽出し、参加選手選択領域に表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderBenchRegisterList() {
+
+    // 既存の選手一覧表示を削除する。
+    benchElements.list.replaceChildren();
+
+
+    /* --------------------------------------------------------
+     * 表示対象学年取得
+     * -------------------------------------------------------- */
+
+    // チェック済みの学年を取得する。
+    const checkedGrades =
+        benchElements.gradeFilter.querySelectorAll(
+            "input:checked"
+        );
+
+    const visibleGrades = new Set();
+
+    for (const checkbox of checkedGrades) {
+
+        visibleGrades.add(checkbox.value);
+    }
+
+
+    /* --------------------------------------------------------
+     * 表示対象選手抽出
+     * -------------------------------------------------------- */
+
+    const visiblePlayers = savedPlayers.filter(
+        (player) => visibleGrades.has(getGradeName(player))
+    );
+
+    // 背番号の昇順に整列する。
+    visiblePlayers.sort((a, b) => a.number - b.number);
+
+
+    /* --------------------------------------------------------
+     * 表示対象選手なしの場合
+     * -------------------------------------------------------- */
+
+    if (visiblePlayers.length === 0) {
+
+        benchElements.list.textContent =
+            "表示対象の選手がいません。";
+
+        updateBenchSelectedCount();
+
+        return;
+    }
+
+
+    /* --------------------------------------------------------
+     * 選手選択項目生成
+     * -------------------------------------------------------- */
+
+    for (const player of visiblePlayers) {
+
+        // 選手選択項目を生成する。
+        const label = document.createElement("label");
+
+        label.className = "bench-register-item";
+
+
+        /* ----------------------------------------------------
+         * 選手選択チェックボックス
+         * ---------------------------------------------------- */
+
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+
+        // 現在の選択状態を反映する。
+        checkbox.checked =
+            benchSelectedNumbers.has(player.number);
+
+        // DB処理中は操作不可とする。
+        checkbox.disabled = isGameBusy;
+
+
+        /* ----------------------------------------------------
+         * 選手選択状態変更イベント
+         * ---------------------------------------------------- */
+
+        checkbox.addEventListener("change", () => {
+
+            if (checkbox.checked) {
+
+                // 選択された選手を追加する。
+                benchSelectedNumbers.add(player.number);
+
+            } else {
+
+                // 選択解除された選手を削除する。
+                benchSelectedNumbers.delete(player.number);
+            }
+
+            // 選択人数を更新する。
+            updateBenchSelectedCount();
+        });
+
+        label.appendChild(checkbox);
+
+
+        /* ----------------------------------------------------
+         * 背番号表示
+         * ---------------------------------------------------- */
+
+        const number = document.createElement("span");
+
+        number.className = "bench-register-number";
+
+        number.textContent = String(player.number);
+
+        label.appendChild(number);
+
+
+        /* ----------------------------------------------------
+         * 選手氏名・学年表示
+         * ---------------------------------------------------- */
+
+        const playerInfo = document.createElement("span");
+
+        playerInfo.className =
+            "bench-register-player-info";
+
+
+        // 選手氏名を生成する。
+        const playerName = document.createElement("span");
+
+        playerName.className =
+            "bench-register-player-name";
+
+        playerName.textContent = getFullName(player);
+
+        playerInfo.appendChild(playerName);
+
+
+        // 選手学年を生成する。
+        const playerGrade = document.createElement("span");
+
+        playerGrade.className =
+            "bench-register-player-grade";
+
+        playerGrade.textContent = getGradeName(player);
+
+        playerInfo.appendChild(playerGrade);
+
+
+        // 氏名・学年表示領域を追加する。
+        label.appendChild(playerInfo);
+
+        // 選手一覧へ追加する。
+        benchElements.list.appendChild(label);
+    }
+
+    // 現在の選択人数を表示する。
+    updateBenchSelectedCount();
+}
+
+
+/* ============================================================
+ * ベンチ登録画面操作可否制御処理
+ * ============================================================ */
+
+/**
+ * 概要   ：DB保存処理中のダイアログ操作を制御する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function updateBenchRegisterControls() {
+
+    // 登録確定およびキャンセルボタン制御
+    benchElements.submit.disabled = isGameBusy;
+
+    benchElements.cancel.disabled = isGameBusy;
+
+    // ダイアログ内の全チェックボックスを取得する。
+    const checkboxes =
+        benchElements.dialog.querySelectorAll(
+            'input[type="checkbox"]'
+        );
+
+    // DB処理中は全チェックボックスを操作不可とする。
+    for (const checkbox of checkboxes) {
+
+        checkbox.disabled = isGameBusy;
+    }
+}
+
+
+/* ============================================================
+ * ベンチ登録確定処理
+ * ============================================================ */
+
+/**
+ * 概要   ：編集中の参加選手情報を試合情報へ反映し、
+ *          DBへ保存する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：Promise<void>
+ */
+async function submitBenchRegister() {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy ||
+        currentGame === null ||
+        currentGame.status !== GAME_PREPARING ||
+        !benchElements.dialog.open) {
+
+        return;
+    }
+
+    // DB処理中状態へ移行する。
+    isGameBusy = true;
+
+    updateBenchRegisterControls();
+
+    showGameMessage(
+        benchElements.status,
+        "保存中です。"
+    );
+
+    try {
+
+        // 選択済み背番号を配列へ変換する。
+        const selectedNumbers = [...benchSelectedNumbers];
+
+        // ベンチ登録選手情報を更新し、DBへ保存する。
+        // 保存成功時のみ操作対象試合情報を更新する。
+        currentGame = await updateRegisteredPlayers(
+            currentGame,
+            selectedNumbers
+        );
+
+    } catch (error) {
+
+        // 保存失敗時はダイアログおよび選択内容を維持する。
+        showGameMessage(
+            benchElements.status,
+            `保存に失敗しました：${error.message}`,
+            "error"
+        );
+
+        return;
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        updateBenchRegisterControls();
+    }
+
+    // 保存成功時はダイアログを閉じる。
+    benchElements.dialog.close();
+
+    // 試合メイン画面を最新情報で再表示する。
+    renderGameMain();
+
+    // 保存完了メッセージを表示する。
+    showGameMessage(
+        mainElements.message,
+        "ベンチ登録を保存しました。",
+        "success"
+    );
+}
+
+
+/* ============================================================
+ * ベンチ登録取消処理
+ * ============================================================ */
+
+/**
+ * 概要   ：編集中のベンチ登録情報を破棄し、
+ *          ダイアログを閉じる。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ *
+ * 備考   ：試合情報およびDBには変更を行わない。
+ */
+function cancelBenchRegister() {
+
+    // DB処理中は取消不可とする。
+    if (isGameBusy) {
+
+        return;
+    }
+
+    // 選択情報を初期化する。
+    benchSelectedNumbers.clear();
+
+    // ダイアログを閉じる。
+    benchElements.dialog.close();
 }
 
 /* ============================================================

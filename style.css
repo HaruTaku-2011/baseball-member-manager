@@ -1,69 +1,439 @@
+/**
+ * ============================================================
+ * ファイル名：style.css
+ * 概要      ：アプリケーション共通スタイル定義
+ *
+ * 各画面のレイアウト、文字サイズ、配色、
+ * ボタンおよび入力項目の外観を管理する。
+ * iPadの横画面での使用を基本とする。
+ * ============================================================
+ */
 
-/* ========================================
-   共通設定
-======================================== */
+
+/* ============================================================
+ * 共通スタイル変数
+ *
+ * アプリケーション全体で共通使用する色やサイズを定義する。
+ * 外観を変更する場合は、原則として本定義を変更する。
+ * ============================================================ */
+
+:root {
+    /* 基本配色 */
+    --color-background: #f1f5f9;
+    --color-panel: #ffffff;
+    --color-header: #1e293b;
+    --color-text: #1e293b;
+    --color-border: #cbd5e1;
+    /* ボタン関連配色 */
+    --color-primary: #2563eb;
+    --color-primary-active: #1d4ed8;
+    --color-danger: #dc2626;
+    --color-disabled: #e2e8f0;
+    --color-disabled-text: #94a3b8;
+    /* メッセージ関連配色 */
+    --color-success: #15803d;
+    --color-error: #dc2626;
+    --color-warning: #b45309;
+    /* 選手選択・交代差分表示用配色 */
+    --color-selected: #ef4444;
+    --color-changed: #fef3c7;
+    /* 基本サイズ */
+    --font-size-base: 16px;
+    --font-size-title: 22px;
+    --control-height: 44px;
+    --border-radius: 6px;
+    --spacing: 12px;
+}
+
+
+/* ============================================================
+ * 全要素共通設定
+ * ============================================================ */
+
 * {
+    /* 要素の幅・高さに余白と枠線を含める。 */
     box-sizing: border-box;
 }
 
-/* ========================================
-   ページ全体
-======================================== */
+
+/*
+ * hidden属性が設定されている要素は非表示とする。
+ * 他のスタイルによるdisplay設定の影響を防止する。
+ */
+[hidden] {
+    display: none !important;
+}
+
+
+/* ============================================================
+ * ページ基本設定
+ * ============================================================ */
+
 body {
+    /* ブラウザ標準の外側余白を解除する。 */
     margin: 0;
-    padding: 20px;
-    font-family: sans-serif;
-    background-color: #f0f0f0;
-    color: #333333;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    /* OSで利用可能な標準フォントを使用する。 */
+    font-family: system-ui, sans-serif;
+    font-size: var(--font-size-base);
 }
 
-/* ========================================
-   タイトル
-======================================== */
+
+/* ============================================================
+ * 見出し共通設定
+ * ============================================================ */
+
+h1,
+h2,
+h3 {
+    margin: 0;
+}
+
 h1 {
-    font-size: 24px;
-    margin-bottom: 20px;
+    font-size: var(--font-size-title);
 }
 
-/* ========================================
-   ボタン
-======================================== */
-button {
-    padding: 12px 20px;
-    margin: 5px 0;
-    font-size: 16px;
-    border: 1px solid #999999;
-    border-radius: 6px;
+h2 {
+    font-size: 20px;
+    margin-bottom: var(--spacing);
+}
+
+h3 {
+    font-size: 17px;
+}
+
+
+/* ============================================================
+ * アプリケーションヘッダー
+ * ============================================================ */
+
+.app-header {
+    background-color: var(--color-header);
+    color: #ffffff;
+    padding: 14px 20px;
+}
+
+
+/* ============================================================
+ * メイン領域
+ * ============================================================ */
+
+.main-container {
+    width: 100%;
+    /* 大画面でも画面幅が広がりすぎないようにする。 */
+    max-width: 1600px;
+    /* メイン領域を水平方向の中央に配置する。 */
+    margin: 0 auto;
+    padding: var(--spacing);
+}
+
+
+/* ============================================================
+ * パネル共通設定
+ *
+ * 入力領域や一覧領域を囲む共通コンテナとして使用する。
+ * ============================================================ */
+
+.panel {
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--spacing);
+    margin-bottom: var(--spacing);
+}
+
+
+/* ============================================================
+ * セクションヘッダー
+ *
+ * 見出しと件数などの補足情報を横並びに配置する。
+ * ============================================================ */
+
+.section-header {
+    display: flex;
+    /* 左右の要素を両端に配置する。 */
+    justify-content: space-between;
+    /* 垂直方向の中央に配置する。 */
+    align-items: center;
+    margin-bottom: var(--spacing);
+}
+
+
+/* ============================================================
+ * 入力項目共通設定
+ * ============================================================ */
+
+input,
+select {
+    width: 100%;
+    min-width: 0;
+    /* タッチ操作を考慮した入力欄の高さ */
+    min-height: var(--control-height);
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
     background-color: #ffffff;
+    color: var(--color-text);
+    /*
+     * iOSで入力欄選択時に画面が自動拡大されることを
+     * 抑制するため、文字サイズは16px以上とする。
+     */
+    font-family: inherit;
+    font-size: var(--font-size-base);
+}
+
+
+    /* 入力欄にフォーカスがある場合 */
+    input:focus,
+    select:focus {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+
+    /* 入力欄が無効の場合 */
+    input:disabled,
+    select:disabled {
+        background-color: var(--color-disabled);
+        color: var(--color-disabled-text);
+    }
+
+
+/* ============================================================
+ * 入力項目グループ
+ *
+ * 項目名称と入力欄を縦方向に配置する。
+ * ============================================================ */
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+    .input-group label {
+        font-size: 14px;
+        font-weight: bold;
+    }
+
+
+/* ============================================================
+ * ボタン共通設定
+ * ============================================================ */
+
+button {
+    min-height: var(--control-height);
+    padding: 8px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    background-color: #ffffff;
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: var(--font-size-base);
+    font-weight: bold;
+    /* マウス操作時にボタンであることを示す。 */
     cursor: pointer;
+    /* タッチ操作時などの文字選択を防止する。 */
+    user-select: none;
+    /* ダブルタップによる拡大などを抑制する。 */
     touch-action: manipulation;
 }
 
-/* ========================================
-   入力欄
-======================================== */
-input {
-    padding: 10px;
-    font-size: 16px;
-    border: 1px solid #999999;
-    border-radius: 6px;
+
+    /* 通常ボタン押下時 */
+    button:not(:disabled):active {
+        background-color: #e2e8f0;
+    }
+
+
+/* 主要操作ボタン（保存・確定など） */
+.primary-button {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #ffffff;
 }
 
-/* ========================================
-   テストエリア
-======================================== */
-.test-area {
-    padding: 20px;
-    margin-bottom: 15px;
+
+    /* 主要操作ボタン押下時 */
+    .primary-button:not(:disabled):active {
+        background-color: var(--color-primary-active);
+    }
+
+
+/* 削除などの注意が必要な操作ボタン */
+.danger-button {
     background-color: #ffffff;
-    border-radius: 8px;
+    border-color: var(--color-danger);
+    color: var(--color-danger);
 }
 
-/* ========================================
-   状態表示
-======================================== */
-.status {
-    font-size: 16px;
+
+/* 無効状態のボタン */
+button:disabled {
+    background-color: var(--color-disabled);
+    border-color: var(--color-border);
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+}
+
+
+/* ============================================================
+ * ボタン配置領域
+ * ============================================================ */
+
+.button-area {
+    display: flex;
+    /* ボタンを右寄せに配置する。 */
+    justify-content: flex-end;
+    /* 横幅が不足した場合は折り返す。 */
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: var(--spacing);
+}
+
+
+/* ============================================================
+ * 選手登録・編集入力領域
+ *
+ * 背番号・苗字・名前・学年を横並びに配置する。
+ * ============================================================ */
+
+.player-input-area {
+    display: grid;
+    /*
+     * 4列の入力項目を配置する。
+     * 背番号：100px
+     * 苗字  ：残り領域の均等割り当て
+     * 名前  ：残り領域の均等割り当て
+     * 学年  ：140px
+     */
+    grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1fr) 140px;
+    gap: 10px;
+    margin-top: var(--spacing);
+}
+
+
+/* ============================================================
+ * 選手一覧テーブル格納領域
+ * ============================================================ */
+
+.table-container {
+    width: 100%;
+    /* 横幅が不足した場合は横スクロールを可能とする。 */
+    overflow-x: auto;
+}
+
+
+/* ============================================================
+ * 選手一覧テーブル
+ * ============================================================ */
+
+.player-table {
+    width: 100%;
+    /* 隣接するセルの枠線を結合する。 */
+    border-collapse: collapse;
+}
+
+
+    /* テーブルのヘッダー・データセル共通設定 */
+    .player-table th,
+    .player-table td {
+        border-bottom: 1px solid var(--color-border);
+        padding: 8px;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+
+    /* テーブルヘッダー */
+    .player-table th {
+        background-color: #e2e8f0;
+        font-weight: bold;
+    }
+
+
+    /* 選手情報を1行おきに色分けする。 */
+    .player-table tbody tr:nth-child(even) {
+        background-color: #f8fafc;
+    }
+
+
+    /* 氏名・簡略名は左寄せとする。 */
+    .player-table td:nth-child(2),
+    .player-table td:nth-child(3) {
+        text-align: left;
+    }
+
+
+    /* 選手一覧内の操作ボタン */
+    .player-table button {
+        min-height: 40px;
+        padding: 6px 12px;
+        margin: 2px;
+    }
+
+
+/* ============================================================
+ * メッセージ表示領域
+ * ============================================================ */
+
+.status-message {
+    /* メッセージの有無によるレイアウト変動を抑える。 */
+    min-height: 24px;
+    padding: 4px;
     font-weight: bold;
-    overflow-wrap: anywhere;
+}
+
+
+/* 正常終了メッセージ */
+.status-success {
+    color: var(--color-success);
+}
+
+
+/* 異常終了メッセージ */
+.status-error {
+    color: var(--color-error);
+}
+
+
+/* 注意メッセージ */
+.status-warning {
+    color: var(--color-warning);
+}
+
+
+/* ============================================================
+ * 小型画面向けレイアウト
+ *
+ * 画面幅が650px以下の場合に適用する。
+ * スマートフォンなどで横幅が不足した場合は、
+ * 選手入力欄を2列に変更する。
+ * ============================================================ */
+
+@media screen and (max-width: 650px) {
+
+    .app-header {
+        padding: 10px 12px;
+    }
+
+        .app-header h1 {
+            font-size: 18px;
+        }
+
+    .main-container {
+        padding: 8px;
+    }
+
+    .player-input-area {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .player-table th,
+    .player-table td {
+        padding: 6px;
+        font-size: 14px;
+    }
 }

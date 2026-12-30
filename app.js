@@ -12,7 +12,15 @@ import {
     GRADE_LIST,
     GRADE_NAMES,
     GRADE_MIN,
-    GRADE_MAX
+    GRADE_MAX,
+    GAME_PREPARING,
+    GAME_PLAYING,
+    GAME_FINISHED,
+    GAME_STATUS_NAMES,
+    GAME_TYPE_PRACTICE,
+    GAME_TYPE_OFFICIAL,
+    GAME_TYPE_NAMES,
+    DEFAULT_GAME_TYPE
 } from "./constants.js";
 
 import {
@@ -89,6 +97,82 @@ const elements = {
     discard: document.getElementById("player-discard")
 };
 
+/* ============================================================
+ * 試合管理用内部変数
+ * ============================================================ */
+
+// 試合情報DBアクセス中フラグ
+// 試合登録や削除処理の二重実行を防止する。
+let isGameBusy = false;
+
+// 試合一覧読み込み完了フラグ
+let isGameListReady = false;
+
+
+/* ============================================================
+ * 試合管理画面HTML要素取得
+ * ============================================================ */
+
+const gameElements = {
+
+    // 画面領域
+    listScreen:
+        document.getElementById("game-list-screen"),
+
+    registerScreen:
+        document.getElementById("game-register-screen"),
+
+    playerScreen:
+        document.getElementById("player-master-screen"),
+
+
+    // 試合一覧画面
+    list:
+        document.getElementById("game-list"),
+
+    count:
+        document.getElementById("game-count"),
+
+    listStatus:
+        document.getElementById("game-list-status"),
+
+    newGame:
+        document.getElementById("new-game"),
+
+    openPlayerMaster:
+        document.getElementById("open-player-master"),
+
+
+    // 試合情報登録画面
+    form:
+        document.getElementById("game-register-form"),
+
+    date:
+        document.getElementById("game-date"),
+
+    opponent:
+        document.getElementById("game-opponent"),
+
+    type:
+        document.getElementById("game-type"),
+
+    memo:
+        document.getElementById("game-memo"),
+
+    registerStatus:
+        document.getElementById("game-register-status"),
+
+    submit:
+        document.getElementById("game-register-submit"),
+
+    cancel:
+        document.getElementById("game-register-cancel"),
+
+
+    // 選手マスタ画面
+    playerBack:
+        document.getElementById("player-master-back")
+};
 
 /* ============================================================
  * 変更有無判定処理
@@ -240,6 +324,8 @@ function updateControls() {
     elements.submit.disabled = locked;
     elements.editCancel.disabled = locked;
 
+    // DB処理中は試合一覧への画面遷移を禁止する。
+    gameElements.playerBack.disabled = isBusy;
 
     /* --------------------------------------------------------
      * 保存・変更取消ボタン制御
@@ -839,7 +925,724 @@ async function registerServiceWorker() {
         );
     }
 }
+/* ============================================================
+ * 画面切り替え処理
+ * ============================================================ */
 
+/**
+ * 概要   ：指定された画面のみを表示する。
+ *
+ * 引数   ：screen - 表示対象のHTML要素
+ * 戻り値 ：なし
+ */
+function showScreen(screen) {
+
+    // 全画面を非表示にする。
+    gameElements.listScreen.hidden = true;
+    gameElements.registerScreen.hidden = true;
+    gameElements.playerScreen.hidden = true;
+
+    // 指定された画面のみ表示する。
+    screen.hidden = false;
+
+    // 画面切り替え時はスクロール位置を先頭に戻す。
+    window.scrollTo(0, 0);
+}
+
+
+/* ============================================================
+ * 試合管理画面メッセージ表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：指定された領域にメッセージを表示する。
+ *
+ * 引数   ：target  - メッセージ表示対象のHTML要素
+ *          message - 表示するメッセージ
+ *          type    - メッセージ種別
+ *                    success / error / warning
+ *
+ * 戻り値 ：なし
+ */
+function showGameMessage(target, message, type = "") {
+
+    // 既存のメッセージ種別を初期化する。
+    target.className = "status-message";
+
+    // メッセージ種別に対応するスタイルを設定する。
+    if (type !== "") {
+
+        target.classList.add(`status-${type}`);
+    }
+
+    // メッセージを表示する。
+    target.textContent = message;
+}
+
+
+/* ============================================================
+ * 試合一覧操作可否制御処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合一覧画面の操作可否を設定する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function updateGameListControls() {
+
+    // DB処理中または一覧取得失敗時は、
+    // 試合の新規登録および削除を禁止する。
+    const locked = isGameBusy || !isGameListReady;
+
+    gameElements.newGame.disabled = locked;
+
+    // DB処理中は選手マスタ画面への遷移を禁止する。
+    gameElements.openPlayerMaster.disabled = isGameBusy;
+
+    // 試合一覧の削除ボタンを制御する。
+    const deleteButtons =
+        gameElements.list.querySelectorAll(".game-delete-button");
+
+    for (const button of deleteButtons) {
+
+        button.disabled = locked;
+    }
+}
+
+
+/* ============================================================
+ * 試合登録画面操作可否制御処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合情報登録画面の操作可否を設定する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function updateGameRegisterControls() {
+
+    // DB処理中は入力操作および画面遷移を禁止する。
+    gameElements.date.disabled = isGameBusy;
+    gameElements.opponent.disabled = isGameBusy;
+    gameElements.type.disabled = isGameBusy;
+    gameElements.memo.disabled = isGameBusy;
+    gameElements.submit.disabled = isGameBusy;
+    gameElements.cancel.disabled = isGameBusy;
+}
+
+
+/* ============================================================
+ * 試合一覧表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：取得した試合情報を一覧表示する。
+ *
+ * 引数   ：games - 試合情報配列
+ * 戻り値 ：なし
+ */
+function renderGameList(games) {
+
+    // 既存の一覧表示を削除する。
+    gameElements.list.replaceChildren();
+
+    // 登録試合数を表示する。
+    gameElements.count.textContent = `${games.length}件`;
+
+
+    /* --------------------------------------------------------
+     * 試合情報が存在しない場合
+     * -------------------------------------------------------- */
+
+    if (games.length === 0) {
+
+        const row = document.createElement("tr");
+
+        const cell = appendCell(
+            row,
+            "試合が登録されていません。"
+        );
+
+        // 5列分を1セルとして表示する。
+        cell.colSpan = 5;
+
+        gameElements.list.appendChild(row);
+
+        return;
+    }
+
+
+    /* --------------------------------------------------------
+     * 試合情報表示行の生成
+     * -------------------------------------------------------- */
+
+    for (const game of games) {
+
+        // テーブル行を生成する。
+        const row = document.createElement("tr");
+
+
+        /* ----------------------------------------------------
+         * 試合基本情報表示
+         * ---------------------------------------------------- */
+
+        // YYYY-MM-DD形式をYYYY/MM/DD形式に変換する。
+        appendCell(
+            row,
+            game.gameDate.replace(/-/g, "/")
+        );
+
+        // 対戦相手を表示する。
+        appendCell(row, game.opponent);
+
+        // 試合種別を表示する。
+        appendCell(
+            row,
+            GAME_TYPE_NAMES[game.gameType]
+        );
+
+
+        /* ----------------------------------------------------
+         * 試合状態表示
+         * ---------------------------------------------------- */
+
+        const statusCell = document.createElement("td");
+
+        const statusLabel = document.createElement("span");
+
+        statusLabel.className = "game-status";
+
+        statusLabel.textContent =
+            GAME_STATUS_NAMES[game.status] || "不明";
+
+        // 試合状態に応じた色を設定する。
+        switch (game.status) {
+
+            case GAME_PREPARING:
+
+                statusLabel.classList.add(
+                    "game-status-preparing"
+                );
+
+                break;
+
+            case GAME_PLAYING:
+
+                statusLabel.classList.add(
+                    "game-status-playing"
+                );
+
+                break;
+
+            case GAME_FINISHED:
+
+                statusLabel.classList.add(
+                    "game-status-finished"
+                );
+
+                break;
+        }
+
+        statusCell.appendChild(statusLabel);
+
+        row.appendChild(statusCell);
+
+
+        /* ----------------------------------------------------
+         * 操作ボタン表示
+         * ---------------------------------------------------- */
+
+        const operationCell = document.createElement("td");
+
+
+        // 試合メイン画面表示ボタン
+        const openButton = document.createElement("button");
+
+        openButton.type = "button";
+
+        openButton.textContent = "開く";
+
+        // メイン画面は今後実装するため、
+        // 現段階では操作不可とする。
+        openButton.disabled = true;
+
+        operationCell.appendChild(openButton);
+
+
+        // 試合情報削除ボタン
+        const deleteButton = document.createElement("button");
+
+        deleteButton.type = "button";
+
+        deleteButton.textContent = "削除";
+
+        deleteButton.className =
+            "danger-button game-delete-button";
+
+        deleteButton.addEventListener("click", () => {
+
+            removeGame(game);
+        });
+
+        operationCell.appendChild(deleteButton);
+
+
+        // テーブル行へ操作ボタンを追加する。
+        row.appendChild(operationCell);
+
+        // 試合一覧へ表示行を追加する。
+        gameElements.list.appendChild(row);
+    }
+}
+
+
+/* ============================================================
+ * 試合一覧画面表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合一覧画面へ遷移し、
+ *          DBから最新の試合一覧を取得する。
+ *
+ * 引数   ：message - 処理完了メッセージ（省略可能）
+ *          type    - メッセージ種別（省略可能）
+ *
+ * 戻り値 ：Promise<void>
+ */
+async function showGameList(message = "", type = "") {
+
+    // 試合一覧画面へ切り替える。
+    showScreen(gameElements.listScreen);
+
+    // DB処理中状態に移行する。
+    isGameBusy = true;
+
+    isGameListReady = false;
+
+    updateGameListControls();
+
+    showGameMessage(
+        gameElements.listStatus,
+        "試合情報を読み込み中です。"
+    );
+
+    try {
+
+        // DBから最新の試合一覧を取得する。
+        const games = await loadGames();
+
+        // 一覧を表示する。
+        renderGameList(games);
+
+        // 試合一覧取得完了状態とする。
+        isGameListReady = true;
+
+        // 指定されたメッセージを表示する。
+        showGameMessage(
+            gameElements.listStatus,
+            message,
+            type
+        );
+
+    } catch (error) {
+
+        // 古い試合一覧が残らないようにする。
+        gameElements.list.replaceChildren();
+
+        gameElements.count.textContent = "取得失敗";
+
+        showGameMessage(
+            gameElements.listStatus,
+            `読み込みに失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        updateGameListControls();
+    }
+}
+
+
+/* ============================================================
+ * 試合種別選択肢生成処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合種別のプルダウン項目を生成する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function createGameTypeOptions() {
+
+    // 既存の選択肢を全て削除する。
+    gameElements.type.replaceChildren();
+
+    // 試合種別の表示順序を指定する。
+    const gameTypes = [
+        GAME_TYPE_PRACTICE,
+        GAME_TYPE_OFFICIAL
+    ];
+
+    // 各試合種別の選択肢を生成する。
+    for (const gameType of gameTypes) {
+
+        const option = document.createElement("option");
+
+        option.value = String(gameType);
+
+        option.textContent = GAME_TYPE_NAMES[gameType];
+
+        gameElements.type.appendChild(option);
+    }
+
+    // 共通定義で指定された初期値を設定する。
+    gameElements.type.value = String(DEFAULT_GAME_TYPE);
+}
+
+
+/* ============================================================
+ * 試合情報登録画面表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合情報登録画面を初期化し、表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function openGameRegister() {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy || !isGameListReady) {
+
+        return;
+    }
+
+    // フォームを初期化する。
+    gameElements.form.reset();
+
+    // 試合日の初期値に現在日付を設定する。
+    gameElements.date.value = getTodayDate();
+
+    // 対戦相手および備考を未入力状態とする。
+    gameElements.opponent.value = "";
+
+    gameElements.memo.value = "";
+
+    // 試合種別の選択肢を生成する。
+    createGameTypeOptions();
+
+    // メッセージ表示を初期化する。
+    showGameMessage(
+        gameElements.registerStatus,
+        ""
+    );
+
+    // 登録画面へ切り替える。
+    showScreen(gameElements.registerScreen);
+
+    updateGameRegisterControls();
+}
+
+
+/* ============================================================
+ * 試合情報登録処理
+ * ============================================================ */
+
+/**
+ * 概要   ：入力された試合情報をDBへ新規登録する。
+ *          登録成功後は試合一覧画面へ戻る。
+ *
+ * 引数   ：event - フォーム送信イベント
+ * 戻り値 ：Promise<void>
+ */
+async function submitGameRegister(event) {
+
+    // HTMLフォーム標準の画面遷移を停止する。
+    event.preventDefault();
+
+    // 二重登録を防止する。
+    if (isGameBusy) {
+
+        return;
+    }
+
+    // DB処理中状態へ移行する。
+    isGameBusy = true;
+
+    updateGameRegisterControls();
+
+    showGameMessage(
+        gameElements.registerStatus,
+        "登録中です。"
+    );
+
+    try {
+
+        // 試合種別の未選択チェック
+        if (gameElements.type.value === "") {
+
+            throw new Error("試合種別を選択してください。");
+        }
+
+        // 入力情報から試合情報を生成し、DBへ登録する。
+        await registerGame(
+
+            gameElements.date.value,
+
+            gameElements.opponent.value,
+
+            Number(gameElements.type.value),
+
+            gameElements.memo.value
+        );
+
+        // 登録成功後は試合一覧へ戻る。
+        await showGameList(
+            "試合情報を登録しました。",
+            "success"
+        );
+
+    } catch (error) {
+
+        // 登録失敗時は現在の画面および入力内容を維持する。
+        showGameMessage(
+            gameElements.registerStatus,
+            `登録に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        updateGameRegisterControls();
+    }
+}
+
+
+/* ============================================================
+ * 試合情報登録取消処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合情報を登録せずに試合一覧画面へ戻る。
+ *
+ * 引数   ：なし
+ * 戻り値 ：Promise<void>
+ */
+async function cancelGameRegister() {
+
+    // 登録処理中は画面遷移を禁止する。
+    if (isGameBusy) {
+
+        return;
+    }
+
+    await showGameList();
+}
+
+
+/* ============================================================
+ * 試合情報削除処理
+ * ============================================================ */
+
+/**
+ * 概要   ：指定された試合情報をDBから削除する。
+ *
+ * 引数   ：game - 削除対象の試合情報
+ * 戻り値 ：Promise<void>
+ */
+async function removeGame(game) {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy || !isGameListReady) {
+
+        return;
+    }
+
+    // 削除対象試合を表示し、実行確認を行う。
+    const result = window.confirm(
+
+        `${game.gameDate} ${game.opponent}との試合を削除しますか？\n` +
+        "オーダーや交代履歴も削除されます。"
+    );
+
+    if (!result) {
+
+        return;
+    }
+
+    // DB処理中状態へ移行する。
+    isGameBusy = true;
+
+    updateGameListControls();
+
+    try {
+
+        // 指定試合をDBから削除する。
+        await deleteGame(game.gameId);
+
+        // 最新の試合一覧を表示する。
+        await showGameList(
+            "試合情報を削除しました。",
+            "success"
+        );
+
+    } catch (error) {
+
+        showGameMessage(
+            gameElements.listStatus,
+            `削除に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        updateGameListControls();
+    }
+}
+
+
+/* ============================================================
+ * 選手マスタ画面表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合一覧画面から選手マスタ管理画面へ遷移する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function openPlayerMasterScreen() {
+
+    // DB処理中は画面遷移を禁止する。
+    if (isGameBusy) {
+
+        return;
+    }
+
+    // 選手マスタ管理画面へ切り替える。
+    showScreen(gameElements.playerScreen);
+}
+
+
+/* ============================================================
+ * 選手マスタ画面終了処理
+ * ============================================================ */
+
+/**
+ * 概要   ：選手マスタ管理画面から試合一覧画面へ戻る。
+ *
+ * 引数   ：なし
+ * 戻り値 ：Promise<void>
+ *
+ * 備考   ：未保存変更が存在する場合は確認を行う。
+ */
+async function closePlayerMasterScreen() {
+
+    // DB処理中は画面遷移を禁止する。
+    if (isBusy) {
+
+        return;
+    }
+
+    // 入力欄に未反映の入力内容があるか確認する。
+    const hasInput =
+        editingNumber !== null ||
+        elements.number.value !== "" ||
+        elements.lastName.value !== "" ||
+        elements.firstName.value !== "" ||
+        elements.grade.value !== "";
+
+    // 選手一覧の未保存変更、または入力中の内容が
+    // 存在する場合は画面遷移の確認を行う。
+    if (hasChanges() || hasInput) {
+
+        const result = window.confirm(
+            "未保存の変更を取り消して試合一覧へ戻りますか？"
+        );
+
+        if (!result) {
+
+            return;
+        }
+    }
+
+    // 編集中選手情報を保存済み状態へ戻す。
+    workingPlayers = structuredClone(savedPlayers);
+
+    // 入力欄および選手一覧を初期化する。
+    resetPlayerForm();
+
+    renderPlayers();
+
+    // 正常に初期化済みの場合はメッセージを解除する。
+    if (isReady) {
+
+        showMessage("");
+    }
+
+    // 試合一覧画面へ戻る。
+    await showGameList();
+}
+
+
+/* ============================================================
+ * 試合管理画面イベント登録処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合管理画面および画面遷移に必要な
+ *          イベントを登録する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function registerGameEvents() {
+
+    // 試合新規作成ボタン
+    gameElements.newGame.addEventListener(
+        "click",
+        openGameRegister
+    );
+
+    // 試合情報登録フォーム
+    gameElements.form.addEventListener(
+        "submit",
+        submitGameRegister
+    );
+
+    // 試合情報登録キャンセルボタン
+    gameElements.cancel.addEventListener(
+        "click",
+        cancelGameRegister
+    );
+
+    // 選手マスタ表示ボタン
+    gameElements.openPlayerMaster.addEventListener(
+        "click",
+        openPlayerMasterScreen
+    );
+
+    // 選手マスタ画面終了ボタン
+    gameElements.playerBack.addEventListener(
+        "click",
+        closePlayerMasterScreen
+    );
+}
 
 /* ============================================================
  * アプリケーション初期化処理
@@ -853,11 +1656,17 @@ async function registerServiceWorker() {
  */
 async function initialize() {
 
+    // 試合管理画面のイベントを登録する。
+    registerGameEvents();
+
+    // 初期化完了までは試合一覧の操作を禁止する。
+    isGameBusy = true;
+
+    updateGameListControls();
 
     /* --------------------------------------------------------
      * 画面イベント登録
      * -------------------------------------------------------- */
-
     elements.form.addEventListener(
         "submit",
         applyPlayer
@@ -929,8 +1738,13 @@ async function initialize() {
         renderPlayers();
     }
 
+    // アプリケーションの初期画面として、
+    // 試合一覧画面を表示する。
+    await showGameList();
+
     // オフライン動作用サービスワーカーを登録する。
     await registerServiceWorker();
+}
 }
 
 

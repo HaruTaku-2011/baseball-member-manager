@@ -22,6 +22,12 @@ import {
     replaceAllRecords
 } from "./db.js";
 
+import {
+    getTodayDate,
+    registerGame,
+    loadGames,
+    deleteGame
+} from "./games.js";
 
 /* ============================================================
  * 現在年度取得処理

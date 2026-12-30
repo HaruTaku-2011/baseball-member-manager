@@ -165,7 +165,8 @@ h3 {
  * ============================================================ */
 
 input,
-select {
+select,
+textarea {
     width: 100%;
     min-width: 0;
     /* タッチ操作を考慮した入力欄の高さ */
@@ -186,7 +187,8 @@ select {
 
     /* 入力欄にフォーカスがある場合 */
     input:focus,
-    select:focus {
+    select:focus,
+    textarea:focus {
         outline: 2px solid var(--color-primary);
         outline-offset: 1px;
     }
@@ -194,7 +196,8 @@ select {
 
     /* 入力欄が無効の場合 */
     input:disabled,
-    select:disabled {
+    select:disabled,
+    textarea:disabled {
         background-color: var(--color-disabled);
         color: var(--color-disabled-text);
     }
@@ -329,7 +332,7 @@ button:disabled {
  * 選手一覧テーブル
  * ============================================================ */
 
-.player-table {
+:is(.player-table, .game-table) {
     width: 100%;
     /* 隣接するセルの枠線を結合する。 */
     border-collapse: collapse;
@@ -337,8 +340,8 @@ button:disabled {
 
 
     /* テーブルのヘッダー・データセル共通設定 */
-    .player-table th,
-    .player-table td {
+    :is(.player-table, .game-table) th,
+    :is(.player-table, .game-table) td {
         border-bottom: 1px solid var(--color-border);
         padding: 8px;
         text-align: center;
@@ -348,27 +351,27 @@ button:disabled {
 
 
     /* テーブルヘッダー */
-    .player-table th {
+    :is(.player-table, .game-table) th {
         background-color: #e2e8f0;
         font-weight: bold;
     }
 
 
     /* 選手情報を1行おきに色分けする。 */
-    .player-table tbody tr:nth-child(even) {
+    :is(.player-table, .game-table) tbody tr:nth-child(even) {
         background-color: #f8fafc;
     }
 
 
-    /* 氏名・簡略名は左寄せとする。 */
+    /* 氏名・簡略名・対戦相手名を左寄せとする。 */
     .player-table td:nth-child(2),
-    .player-table td:nth-child(3) {
+    .player-table td:nth-child(3),
+    .game-table td:nth-child(2) {
         text-align: left;
     }
 
-
     /* 選手一覧内の操作ボタン */
-    .player-table button {
+    :is(.player-table, .game-table) button {
         min-height: 40px;
         padding: 6px 12px;
         margin: 2px;
@@ -431,9 +434,145 @@ button:disabled {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .player-table th,
-    .player-table td {
+    :is(.player-table, .game-table) th,
+    :is(.player-table, .game-table) td {
         padding: 6px;
         font-size: 14px;
+    }
+}
+/* ============================================================
+ * 試合一覧画面ヘッダー
+ *
+ * 画面名称と画面遷移ボタンを横並びに配置する。
+ * 選手マスタ管理画面でも共通使用する。
+ * ============================================================ */
+
+.game-list-header {
+    display: flex;
+    /* 見出しと操作ボタンを左右に配置する。 */
+    justify-content: space-between;
+    /* 垂直方向の中央に配置する。 */
+    align-items: center;
+    /* 横幅が不足した場合は折り返す。 */
+    flex-wrap: wrap;
+    gap: var(--spacing);
+    margin-bottom: var(--spacing);
+}
+
+
+    /*
+ * ヘッダー内の見出しについては、
+ * ヘッダー側で余白を管理するため下余白を解除する。
+ */
+    .game-list-header h2 {
+        margin-bottom: 0;
+    }
+
+
+/* ============================================================
+ * 画面遷移ボタン配置領域
+ * ============================================================ */
+
+.screen-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+
+/* ============================================================
+ * 試合情報登録画面
+ * ============================================================ */
+
+/*
+ * 項目数が少ないため、入力領域が必要以上に
+ * 横方向へ広がらないように最大幅を設定する。
+ */
+#game-register-screen .panel {
+    max-width: 760px;
+}
+
+
+/* 試合情報入力項目の配置 */
+.game-form-fields {
+    display: flex;
+    /* 入力項目を縦方向に配置する。 */
+    flex-direction: column;
+    gap: 16px;
+}
+
+
+    /* 備考入力欄 */
+    .game-form-fields textarea {
+        /* 初期表示時の最低高さ */
+        min-height: 100px;
+        /* 縦方向のみサイズ変更を可能とする。 */
+        resize: vertical;
+    }
+
+
+/* ============================================================
+ * 試合状態表示
+ *
+ * 試合一覧において、試合状態を色分けして表示する。
+ * ============================================================ */
+
+.game-status {
+    /* 文字列の長さに応じた表示幅とする。 */
+    display: inline-block;
+    min-width: 80px;
+    padding: 5px 10px;
+    border-radius: var(--border-radius);
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+}
+
+
+/* 試合前状態 */
+.game-status-preparing {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+}
+
+
+/* 試合中状態 */
+.game-status-playing {
+    background-color: #dcfce7;
+    color: #15803d;
+}
+
+
+/* 試合終了状態 */
+.game-status-finished {
+    background-color: var(--color-disabled);
+    color: #475569;
+}
+
+
+/* ============================================================
+ * 試合管理画面の小型画面向け設定
+ * ============================================================ */
+
+@media screen and (max-width: 650px) {
+
+    .game-list-header {
+        gap: 8px;
+    }
+
+    .screen-actions button {
+        padding: 8px 10px;
+    }
+
+    .game-form-fields {
+        gap: 12px;
+    }
+
+    .game-status {
+        min-width: 64px;
+        padding: 4px 6px;
+        font-size: 12px;
     }
 }

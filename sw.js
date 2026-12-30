@@ -21,7 +21,7 @@ const CACHE_PREFIX = "baseball-member-manager-";
 
 // キャッシュバージョン
 // アプリケーションのファイルを更新した場合は変更すること。
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 
 // キャッシュ名
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -45,7 +45,8 @@ const CACHE_FILES = [
     "./app.js",
     "./constants.js",
     "./db.js",
-    "./players.js"
+    "./players.js",
+    "./games.js"
 ];
 
 

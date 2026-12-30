@@ -35,6 +35,12 @@ import {
     getShortName
 } from "./players.js";
 
+import {
+    getTodayDate,
+    registerGame,
+    loadGames,
+    deleteGame
+} from "./games.js";
 
 /* ============================================================
  * 内部変数

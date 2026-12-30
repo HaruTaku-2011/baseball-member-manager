@@ -576,3 +576,486 @@ button:disabled {
         font-size: 12px;
     }
 }
+/* ============================================================
+ * 試合メイン画面ヘッダー
+ *
+ * メニュー、試合情報、操作ボタンを横並びに配置する。
+ * ============================================================ */
+
+.game-main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: var(--spacing);
+}
+
+
+/* ============================================================
+ * 試合メイン画面メニュー
+ * ============================================================ */
+
+.game-main-menu {
+    position: relative;
+    /* メニューを他の画面要素より前面に表示する。 */
+    z-index: 10;
+}
+
+
+    /* メニューを開くための操作領域 */
+    .game-main-menu summary {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--control-height);
+        padding: 8px 12px;
+        background-color: var(--color-panel);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        font-weight: bold;
+        cursor: pointer;
+        user-select: none;
+        list-style: none;
+    }
+
+
+        /* Safariの標準開閉マークを非表示にする。 */
+        .game-main-menu summary::-webkit-details-marker {
+            display: none;
+        }
+
+
+/* メニュー項目表示領域 */
+.game-main-menu-items {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+
+    /* メニュー内の操作ボタン */
+    .game-main-menu-items button {
+        width: 100%;
+        text-align: left;
+    }
+
+
+/* ============================================================
+ * 試合基本情報表示領域
+ * ============================================================ */
+
+.game-main-info {
+    flex: 1;
+    min-width: 0;
+}
+
+
+    /* 試合日・対戦相手表示 */
+    .game-main-info h2 {
+        margin-bottom: 4px;
+    }
+
+
+/* 試合種別表示 */
+#game-main-type {
+    margin-right: 8px;
+    font-size: 14px;
+}
+
+
+/* ============================================================
+ * 試合・オーダー操作ボタン配置
+ * ============================================================ */
+
+.game-main-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+
+/* ============================================================
+ * 試合メイン画面レイアウト
+ *
+ * 左側：オーダー
+ * 中央：守備位置
+ * 右側：ベンチ選手
+ * ============================================================ */
+
+.game-main-layout {
+    display: grid;
+    /*
+     * 左側・中央・右側の3列構成とする。
+     * グラウンド表示領域を最も広く確保する。
+     */
+    grid-template-columns: minmax(200px, 1fr) minmax(300px, 2.3fr) minmax(150px, 0.9fr);
+    gap: 10px;
+    align-items: stretch;
+}
+
+
+/* ============================================================
+ * 各表示パネル共通設定
+ * ============================================================ */
+
+.game-order-panel,
+.game-field-panel,
+.game-bench-panel {
+    min-width: 0;
+    padding: 10px;
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+}
+
+
+    /* パネル見出し */
+    .game-order-panel h3,
+    .game-field-panel h3,
+    .game-bench-panel h3 {
+        text-align: center;
+        margin-bottom: 8px;
+    }
+
+
+    /* ベンチの見出しはsection-header側で余白を管理する。 */
+    .game-bench-panel .section-header h3 {
+        margin-bottom: 0;
+    }
+
+
+/* ============================================================
+ * オーダー一覧表示領域
+ * ============================================================ */
+
+#game-order-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+
+/* オーダー内の選手表示・選択ボタン */
+.game-order-item {
+    display: grid;
+    /* 打順・氏名・守備位置の3列構成とする。 */
+    grid-template-columns: 1.6em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px;
+    font-size: 14px;
+    text-align: left;
+}
+
+
+/* ============================================================
+ * グラウンド背景表示領域
+ * ============================================================ */
+
+.game-field {
+    /*
+     * 守備位置表示領域の基準となる要素。
+     * 守備位置は本要素内の相対座標で配置する。
+     */
+    position: relative;
+    width: 100%;
+    max-width: 620px;
+    /* グラウンドの縦横比を固定する。 */
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+    /* 背景画像読込前の基本背景色 */
+    background-color: #648b4d;
+    /* グラウンド背景画像 */
+    background-image: url("./field-dome.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-radius: var(--border-radius);
+    overflow: hidden;
+}
+
+
+/* ============================================================
+ * 守備位置表示領域
+ * ============================================================ */
+
+.game-field-positions {
+    /* グラウンド背景領域全体に重ねて配置する。 */
+    position: absolute;
+    inset: 0;
+}
+
+
+/* 守備位置の選手表示・選択ボタン */
+.game-field-player {
+    position: absolute;
+    /*
+     * 指定座標をボタンの中心とする。
+     * ボタンの左上を基準にしないための補正。
+     */
+    transform: translate(-50%, -50%);
+    width: 28%;
+    max-width: 125px;
+    min-height: 44px;
+    padding: 4px;
+    background-color: rgba(255, 255, 255, 0.95);
+    border: 2px solid #475569;
+    border-radius: var(--border-radius);
+    font-size: 14px;
+    line-height: 1.3;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+
+    /* ============================================================
+ * 各守備位置の表示座標
+ *
+ * パーセント指定とすることで、画面サイズが変化しても
+ * グラウンド上の同じ位置に表示できるようにする。
+ *
+ * data-positionには共通定義の守備番号を設定する。
+ * ============================================================ */
+
+    /* 投手 */
+    .game-field-player[data-position="1"] {
+        left: 50%;
+        top: 59%;
+    }
+
+
+    /* 捕手 */
+    .game-field-player[data-position="2"] {
+        left: 50%;
+        top: 94%;
+    }
+
+
+    /* 一塁手 */
+    .game-field-player[data-position="3"] {
+        left: 84%;
+        top: 51%;
+    }
+
+
+    /* 二塁手 */
+    .game-field-player[data-position="4"] {
+        left: 68%;
+        top: 39%;
+    }
+
+
+    /* 三塁手 */
+    .game-field-player[data-position="5"] {
+        left: 16%;
+        top: 51%;
+    }
+
+
+    /* 遊撃手 */
+    .game-field-player[data-position="6"] {
+        left: 32%;
+        top: 39%;
+    }
+
+
+    /* 左翼手 */
+    .game-field-player[data-position="7"] {
+        left: 20%;
+        top: 24%;
+    }
+
+
+    /* 中堅手 */
+    .game-field-player[data-position="8"] {
+        left: 50%;
+        top: 14%;
+    }
+
+
+    /* 右翼手 */
+    .game-field-player[data-position="9"] {
+        left: 80%;
+        top: 24%;
+    }
+
+
+/* ============================================================
+ * ベンチ選手表示領域
+ * ============================================================ */
+
+#game-bench-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    /*
+     * ベンチ選手数が多い場合は一覧内をスクロールする。
+     * 画面全体が必要以上に縦長になることを防止する。
+     */
+    max-height: clamp(240px, 61vh, 560px);
+    overflow-y: auto;
+}
+
+
+/* ベンチ選手表示・選択ボタン */
+.game-bench-item {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px;
+    font-size: 14px;
+    text-align: left;
+}
+
+
+    /* ============================================================
+ * 選手表示状態
+ *
+ * 今後実装する選手選択および交代処理で使用する。
+ * ============================================================ */
+
+    /* 選手選択中 */
+    .game-order-item.is-selected,
+    .game-field-player.is-selected,
+    .game-bench-item.is-selected {
+        outline: 2px solid var(--color-selected);
+        outline-offset: -2px;
+    }
+
+
+    /* 交代前後で変更が発生した選手 */
+    .game-order-item.is-changed,
+    .game-field-player.is-changed,
+    .game-bench-item.is-changed {
+        background-color: var(--color-changed);
+    }
+
+
+/* 選手未配置状態 */
+.game-order-item.is-empty,
+.game-field-player.is-empty {
+    background-color: var(--color-disabled);
+    color: #64748b;
+}
+
+
+/* ============================================================
+ * 選手交代関連操作領域
+ * ============================================================ */
+
+.game-substitution-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 8px;
+}
+
+
+/* 交代ボタン */
+#game-substitution {
+    position: relative;
+    min-width: 110px;
+}
+
+
+/* 交代履歴ボタン */
+#game-substitution-history {
+    min-width: 110px;
+}
+
+
+/* 交代編集中マーク */
+.editing-mark {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    padding: 2px 6px;
+    background-color: var(--color-danger);
+    color: #ffffff;
+    border-radius: 4px;
+    font-size: 11px;
+}
+
+
+/* ============================================================
+ * 小型画面向けレイアウト
+ *
+ * スマートフォン横画面などでも3列構成を維持する。
+ * ============================================================ */
+
+@media screen and (max-width: 850px) {
+
+    .game-main-layout {
+        grid-template-columns: minmax(130px, 1fr) minmax(220px, 2fr) minmax(110px, 0.85fr);
+        gap: 5px;
+    }
+
+    .game-order-panel,
+    .game-field-panel,
+    .game-bench-panel {
+        padding: 5px;
+    }
+
+    .game-main-actions button {
+        padding: 6px;
+        font-size: 12px;
+    }
+
+    .game-order-item,
+    .game-field-player,
+    .game-bench-item {
+        font-size: 12px;
+        min-height: 34px;
+    }
+}
+
+
+/* ============================================================
+ * 縦方向が狭い横画面向け設定
+ * ============================================================ */
+
+@media screen and (max-height: 560px) and (orientation: landscape) {
+
+    .game-field {
+        max-width: 280px;
+    }
+
+    .game-order-item,
+    .game-bench-item {
+        min-height: 28px;
+    }
+
+    .game-field-player {
+        min-height: 28px;
+        font-size: 11px;
+    }
+
+    #game-bench-list {
+        max-height: 280px;
+    }
+}
+
+
+/* ============================================================
+ * 小型端末の縦画面向け設定
+ * ============================================================ */
+
+@media screen and (max-width: 560px) and (orientation: portrait) {
+
+    /* 縦画面では各パネルを縦に配置する。 */
+    .game-main-layout {
+        grid-template-columns: 1fr;
+    }
+}

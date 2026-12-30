@@ -21,7 +21,7 @@ const CACHE_PREFIX = "baseball-member-manager-";
 
 // キャッシュバージョン
 // アプリケーションのファイルを更新した場合は変更すること。
-const CACHE_VERSION = "v3.3";
+const CACHE_VERSION = "v4.0";
 
 // キャッシュ名
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -46,9 +46,11 @@ const CACHE_FILES = [
     "./constants.js",
     "./db.js",
     "./players.js",
-    "./games.js"
-];
+    "./games.js",
 
+    // グラウンド背景画像
+    "./field-dome.png"
+];
 
 /* ============================================================
  * インストールイベント処理

@@ -20,7 +20,10 @@ import {
     GAME_TYPE_PRACTICE,
     GAME_TYPE_OFFICIAL,
     GAME_TYPE_NAMES,
-    DEFAULT_GAME_TYPE
+    DEFAULT_GAME_TYPE,
+    POSITION_LIST,
+    POSITION_NAMES,
+    POSITION_SHORT_NAMES
 } from "./constants.js";
 
 import {
@@ -39,6 +42,7 @@ import {
     getTodayDate,
     registerGame,
     loadGames,
+    loadGame,
     deleteGame
 } from "./games.js";
 
@@ -178,6 +182,102 @@ const gameElements = {
     // 選手マスタ画面
     playerBack:
         document.getElementById("player-master-back")
+};
+
+/* ============================================================
+ * 試合メイン画面用内部変数
+ * ============================================================ */
+
+// 現在操作対象となっている試合情報
+// 試合未選択時はnullとする。
+let currentGame = null;
+
+
+/* ============================================================
+ * 試合メイン画面HTML要素取得
+ * ============================================================ */
+
+const mainElements = {
+
+    // 試合メイン画面
+    screen:
+        document.getElementById("game-main-screen"),
+
+    // メニュー
+    menu:
+        document.getElementById("game-main-menu"),
+
+    // 試合一覧へ戻るボタン
+    back:
+        document.getElementById("game-main-back"),
+
+    // ベンチ登録ボタン
+    benchRegister:
+        document.getElementById("game-bench-register"),
+
+    // 設定ボタン
+    settings:
+        document.getElementById("game-main-settings"),
+
+    // 試合終了ボタン
+    finish:
+        document.getElementById("game-finish"),
+
+    // 試合日・対戦相手
+    title:
+        document.getElementById("game-main-title"),
+
+    // 試合種別
+    type:
+        document.getElementById("game-main-type"),
+
+    // 試合状態
+    state:
+        document.getElementById("game-main-state"),
+
+    // 試合開始ボタン
+    start:
+        document.getElementById("game-start"),
+
+    // オーダー編集ボタン
+    orderEdit:
+        document.getElementById("game-order-edit"),
+
+    // オーダークリアボタン
+    orderClear:
+        document.getElementById("game-order-clear"),
+
+    // オーダー表示領域
+    orderList:
+        document.getElementById("game-order-list"),
+
+    // 守備位置表示領域
+    fieldPositions:
+        document.getElementById("game-field-positions"),
+
+    // ベンチ選手一覧
+    benchList:
+        document.getElementById("game-bench-list"),
+
+    // ベンチ選手数
+    benchCount:
+        document.getElementById("game-bench-count"),
+
+    // メッセージ表示領域
+    message:
+        document.getElementById("game-main-message"),
+
+    // 交代ボタン
+    substitution:
+        document.getElementById("game-substitution"),
+
+    // 交代編集中マーク
+    substitutionMark:
+        document.getElementById("game-substitution-mark"),
+
+    // 交代履歴ボタン
+    history:
+        document.getElementById("game-substitution-history")
 };
 
 /* ============================================================
@@ -947,6 +1047,10 @@ function showScreen(screen) {
     gameElements.listScreen.hidden = true;
     gameElements.registerScreen.hidden = true;
     gameElements.playerScreen.hidden = true;
+    mainElements.screen.hidden = true;
+
+    // 試合メイン画面のメニューを閉じる。
+    mainElements.menu.open = false;
 
     // 指定された画面のみ表示する。
     screen.hidden = false;
@@ -954,7 +1058,6 @@ function showScreen(screen) {
     // 画面切り替え時はスクロール位置を先頭に戻す。
     window.scrollTo(0, 0);
 }
-
 
 /* ============================================================
  * 試合管理画面メッセージ表示処理
@@ -1007,11 +1110,14 @@ function updateGameListControls() {
     // DB処理中は選手マスタ画面への遷移を禁止する。
     gameElements.openPlayerMaster.disabled = isGameBusy;
 
-    // 試合一覧の削除ボタンを制御する。
-    const deleteButtons =
-        gameElements.list.querySelectorAll(".game-delete-button");
+    // 試合一覧の「開く」「削除」ボタンを取得する。
+    const operationButtons =
+        gameElements.list.querySelectorAll(
+            ".game-open-button, .game-delete-button"
+        );
 
-    for (const button of deleteButtons) {
+    // DB処理中などは操作不可とする。
+    for (const button of operationButtons) {
 
         button.disabled = locked;
     }
@@ -1171,12 +1277,15 @@ function renderGameList(games) {
 
         openButton.textContent = "開く";
 
-        // メイン画面は今後実装するため、
-        // 現段階では操作不可とする。
-        openButton.disabled = true;
+        openButton.className = "game-open-button";
+
+        // 選択された試合のメイン画面を表示する。
+        openButton.addEventListener("click", () => {
+
+            openGameMain(game.gameId);
+        });
 
         operationCell.appendChild(openButton);
-
 
         // 試合情報削除ボタン
         const deleteButton = document.createElement("button");
@@ -1648,6 +1757,511 @@ function registerGameEvents() {
         "click",
         closePlayerMasterScreen
     );
+
+    // 試合メイン画面終了ボタン
+    mainElements.back.addEventListener(
+        "click",
+        closeGameMain
+    );
+}
+
+/* ============================================================
+ * 試合メイン画面表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：指定された試合情報をDBから取得し、
+ *          試合メイン画面を表示する。
+ *
+ * 引数   ：gameId - 表示対象の試合ID
+ * 戻り値 ：Promise<void>
+ */
+async function openGameMain(gameId) {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy || !isGameListReady) {
+
+        return;
+    }
+
+    // 選手マスタの初期化が完了していることを確認する。
+    if (!isReady) {
+
+        showGameMessage(
+            gameElements.listStatus,
+            "選手情報が正常に読み込まれていません。",
+            "error"
+        );
+
+        return;
+    }
+
+    // DB処理中状態へ移行する。
+    isGameBusy = true;
+
+    updateGameListControls();
+
+    try {
+
+        // 指定された試合情報をDBから取得する。
+        const game = await loadGame(gameId);
+
+        // 試合情報が存在することを確認する。
+        if (!game) {
+
+            throw new Error("指定された試合が存在しません。");
+        }
+
+        // 現在の操作対象試合として保持する。
+        currentGame = game;
+
+        // 試合メイン画面の表示内容を生成する。
+        renderGameMain();
+
+        // 試合メイン画面へ切り替える。
+        showScreen(mainElements.screen);
+
+    } catch (error) {
+
+        // 操作対象試合を解除する。
+        currentGame = null;
+
+        // 試合一覧画面にエラーを表示する。
+        showGameMessage(
+            gameElements.listStatus,
+            `試合情報の取得に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        updateGameListControls();
+    }
+}
+
+
+/* ============================================================
+ * 試合基本情報表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：操作対象試合の基本情報を表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderGameMainInfo() {
+
+    // 試合日を画面表示用形式へ変換する。
+    const date = currentGame.gameDate.replace(/-/g, "/");
+
+    // 試合日および対戦相手を表示する。
+    mainElements.title.textContent =
+        `${date} vs ${currentGame.opponent}`;
+
+    // 試合種別を表示する。
+    mainElements.type.textContent =
+        GAME_TYPE_NAMES[currentGame.gameType];
+
+    // 試合状態を表示する。
+    mainElements.state.textContent =
+        GAME_STATUS_NAMES[currentGame.status] || "不明";
+
+    // 以前の試合状態に対応するスタイルを解除する。
+    mainElements.state.className = "game-status";
+
+    // 現在の試合状態に対応するスタイルを設定する。
+    switch (currentGame.status) {
+
+        case GAME_PREPARING:
+
+            mainElements.state.classList.add(
+                "game-status-preparing"
+            );
+
+            break;
+
+        case GAME_PLAYING:
+
+            mainElements.state.classList.add(
+                "game-status-playing"
+            );
+
+            break;
+
+        case GAME_FINISHED:
+
+            mainElements.state.classList.add(
+                "game-status-finished"
+            );
+
+            break;
+    }
+}
+
+
+/* ============================================================
+ * オーダー表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：現在の編集中オーダーを1番から9番まで表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderMainOrder() {
+
+    // 既存のオーダー表示を全て削除する。
+    mainElements.orderList.replaceChildren();
+
+    // 現在のオーダー情報を取得する。
+    const order = currentGame.temporaryOrder;
+
+    // 打順ごとの表示要素を生成する。
+    for (let index = 0; index < order.length; index++) {
+
+        const item = order[index];
+
+        // オーダー選手表示用ボタンを生成する。
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "game-order-item";
+
+        // 配列位置から打順を設定する。
+        button.dataset.battingOrder = String(index + 1);
+
+
+        /* ----------------------------------------------------
+         * 打順表示
+         * ---------------------------------------------------- */
+
+        const battingOrder = document.createElement("span");
+
+        battingOrder.textContent = `${index + 1}番`;
+
+        button.appendChild(battingOrder);
+
+
+        /* ----------------------------------------------------
+         * 選手情報表示
+         * ---------------------------------------------------- */
+
+        const playerName = document.createElement("span");
+
+        if (item.number === null) {
+
+            // 選手未配置の場合
+            playerName.textContent = "未設定";
+
+            button.classList.add("is-empty");
+
+        } else {
+
+            // 背番号をキーに選手マスタから情報を取得する。
+            const player = findPlayer(
+                savedPlayers,
+                item.number
+            );
+
+            playerName.textContent =
+                `${item.number} ${getFullName(player)}`;
+        }
+
+        button.appendChild(playerName);
+
+
+        /* ----------------------------------------------------
+         * 守備位置表示
+         * ---------------------------------------------------- */
+
+        const position = document.createElement("span");
+
+        if (item.position === null) {
+
+            position.textContent = "－";
+
+        } else {
+
+            position.textContent =
+                POSITION_SHORT_NAMES[item.position];
+        }
+
+        button.appendChild(position);
+
+        // 選手配置機能は今後実装するため操作不可とする。
+        button.disabled = true;
+
+        // オーダー表示領域に追加する。
+        mainElements.orderList.appendChild(button);
+    }
+}
+
+
+/* ============================================================
+ * 守備位置表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：グラウンド上に各守備位置の選手情報を表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderMainField() {
+
+    // 既存の守備位置表示を全て削除する。
+    mainElements.fieldPositions.replaceChildren();
+
+    // 現在のオーダー情報を取得する。
+    const order = currentGame.temporaryOrder;
+
+    // 全守備位置について表示要素を生成する。
+    for (const position of POSITION_LIST) {
+
+        // 対象守備位置の選手を検索する。
+        const item = order.find(
+            (entry) => entry.position === position
+        );
+
+        // 守備位置表示用ボタンを生成する。
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "game-field-player";
+
+        // CSSで守備位置の表示座標を決定するための情報
+        button.dataset.position = String(position);
+
+
+        /* ----------------------------------------------------
+         * 守備位置名称表示
+         * ---------------------------------------------------- */
+
+        const positionName = document.createElement("span");
+
+        positionName.textContent = POSITION_NAMES[position];
+
+        button.appendChild(positionName);
+
+        // 守備位置名称と選手名の間で改行する。
+        button.appendChild(document.createElement("br"));
+
+
+        /* ----------------------------------------------------
+         * 選手情報表示
+         * ---------------------------------------------------- */
+
+        const playerName = document.createElement("span");
+
+        if (!item || item.number === null) {
+
+            // 選手未配置の場合
+            playerName.textContent = "未設定";
+
+            button.classList.add("is-empty");
+
+        } else {
+
+            // 選手マスタから対象選手を取得する。
+            const player = findPlayer(
+                savedPlayers,
+                item.number
+            );
+
+            // 守備位置では簡略名を表示する。
+            playerName.textContent =
+                `${item.number} ${getShortName(player)}`;
+        }
+
+        button.appendChild(playerName);
+
+        // 守備位置操作機能は今後実装する。
+        button.disabled = true;
+
+        // 守備位置表示領域へ追加する。
+        mainElements.fieldPositions.appendChild(button);
+    }
+}
+
+
+/* ============================================================
+ * ベンチ選手表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：ベンチ登録選手のうち、現在オーダーに
+ *          配置されていない選手を表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderMainBench() {
+
+    // 既存のベンチ選手表示を全て削除する。
+    mainElements.benchList.replaceChildren();
+
+
+    /* --------------------------------------------------------
+     * 現在出場中の選手一覧生成
+     * -------------------------------------------------------- */
+
+    // 現在のオーダーから出場中選手の背番号を取得する。
+    const activeNumbers = new Set();
+
+    for (const item of currentGame.temporaryOrder) {
+
+        // 背番号0も有効なためnullで判定する。
+        if (item.number !== null) {
+
+            activeNumbers.add(item.number);
+        }
+    }
+
+
+    /* --------------------------------------------------------
+     * ベンチ選手抽出
+     * -------------------------------------------------------- */
+
+    // ベンチ登録選手から現在出場中の選手を除外する。
+    const benchPlayers =
+        currentGame.registeredPlayers.filter(
+            (player) => !activeNumbers.has(player.number)
+        );
+
+    // 背番号の昇順に整列する。
+    benchPlayers.sort((a, b) => a.number - b.number);
+
+    // ベンチ選手数を表示する。
+    mainElements.benchCount.textContent =
+        `${benchPlayers.length}人`;
+
+
+    /* --------------------------------------------------------
+     * ベンチ選手未登録時の表示
+     * -------------------------------------------------------- */
+
+    if (benchPlayers.length === 0) {
+
+        if (currentGame.registeredPlayers.length === 0) {
+
+            mainElements.benchList.textContent =
+                "ベンチ未登録";
+
+        } else {
+
+            mainElements.benchList.textContent =
+                "ベンチ選手なし";
+        }
+
+        return;
+    }
+
+
+    /* --------------------------------------------------------
+     * ベンチ選手表示
+     * -------------------------------------------------------- */
+
+    for (const benchPlayer of benchPlayers) {
+
+        // 選手マスタから選手情報を取得する。
+        const player = findPlayer(
+            savedPlayers,
+            benchPlayer.number
+        );
+
+        // ベンチ選手表示用ボタンを生成する。
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "game-bench-item";
+
+        button.dataset.number =
+            String(benchPlayer.number);
+
+        button.textContent =
+            `${benchPlayer.number} ${getFullName(player)}`;
+
+        // 選手選択機能は今後実装する。
+        button.disabled = true;
+
+        mainElements.benchList.appendChild(button);
+    }
+}
+
+
+/* ============================================================
+ * 試合メイン画面全体表示処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合メイン画面の全表示領域を更新する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderGameMain() {
+
+    // 操作対象試合が存在しない場合は処理しない。
+    if (currentGame === null) {
+
+        return;
+    }
+
+    // 試合基本情報を表示する。
+    renderGameMainInfo();
+
+    // オーダーを表示する。
+    renderMainOrder();
+
+    // 守備位置を表示する。
+    renderMainField();
+
+    // ベンチ選手を表示する。
+    renderMainBench();
+
+    // メッセージ表示を初期化する。
+    showGameMessage(
+        mainElements.message,
+        ""
+    );
+}
+
+
+/* ============================================================
+ * 試合メイン画面終了処理
+ * ============================================================ */
+
+/**
+ * 概要   ：試合メイン画面を終了し、
+ *          試合一覧画面へ戻る。
+ *
+ * 引数   ：なし
+ * 戻り値 ：Promise<void>
+ */
+async function closeGameMain() {
+
+    // DB操作中は画面遷移を禁止する。
+    if (isGameBusy) {
+
+        return;
+    }
+
+    // 操作対象試合を解除する。
+    currentGame = null;
+
+    // メニューを閉じる。
+    mainElements.menu.open = false;
+
+    // 試合一覧画面へ戻る。
+    await showGameList();
 }
 
 /* ============================================================

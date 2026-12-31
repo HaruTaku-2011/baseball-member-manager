@@ -44,19 +44,89 @@
 
     <!-- ====================================================
          メイン領域
-         ==================================================== -->
+     ==================================================== -->
     <main class="main-container">
         <!-- ================================================
-         試合メイン画面
+    試合メイン画面
 
-         オーダー・守備位置・ベンチ選手を同一画面に
-         表示し、試合中の各種操作を行う。
-         ================================================ -->
+    オーダー・守備位置・ベンチ選手を同一画面に
+    表示し、試合中の各種操作を行う。
+    ================================================ -->
         <section id="game-main-screen" hidden>
 
-            <!-- ========================================
-            交代確認ダイアログ
-            ======================================== -->
+            <!-- ===== 代打・代打予約ダイアログ ===== -->
+            <dialog id="game-pinch-hit-dialog"
+                    class="game-dialog"
+                    aria-labelledby="game-pinch-hit-dialog-title">
+
+                <!-- ダイアログ見出し -->
+                <div class="game-dialog-header">
+
+                    <h2 id="game-pinch-hit-dialog-title">
+                        代打
+                    </h2>
+
+                    <!-- データを変更せずに画面を閉じる -->
+                    <button type="button"
+                            id="game-pinch-hit-close"
+                            aria-label="閉じる">
+                        ×
+                    </button>
+                </div>
+
+                <!-- 交代対象打順の表示 -->
+                <div id="game-pinch-hit-batting-order"
+                     class="pinch-hit-batting-order"></div>
+
+                <!-- 交代元選手・代打選手の表示 -->
+                <div class="pinch-hit-player-layout">
+
+                    <!-- 現在出場中の選手情報 -->
+                    <div id="game-pinch-hit-before"
+                         class="pinch-hit-player-card"></div>
+
+                    <!-- 入れ替え方向表示 -->
+                    <div class="pinch-hit-arrow"
+                         aria-hidden="true">
+                        ⇒
+                    </div>
+
+                    <!-- 代打選手情報 -->
+                    <div id="game-pinch-hit-after"
+                         class="pinch-hit-player-card pinch-hit-next-player"></div>
+
+                </div>
+
+                <!-- 処理結果メッセージ -->
+                <div id="game-pinch-hit-status"
+                     class="status-message"
+                     role="status"></div>
+
+                <!-- 代打操作ボタン -->
+                <div class="button-area">
+
+                    <!-- 新規代打のキャンセル、または予約取消 -->
+                    <button type="button"
+                            id="game-pinch-hit-cancel">
+                        キャンセル
+                    </button>
+
+                    <!-- 代打選手を予約する -->
+                    <button type="button"
+                            id="game-pinch-hit-reserve">
+                        予約
+                    </button>
+
+                    <!-- 代打選手を正式に確定する -->
+                    <button type="button"
+                            id="game-pinch-hit-confirm"
+                            class="primary-button">
+                        確定
+                    </button>
+                </div>
+            </dialog>
+
+            <!-- ===== 交代確認ダイアログ ===== -->
             <dialog id="game-substitution-dialog"
                     class="game-dialog"
                     aria-labelledby="game-substitution-dialog-title">
@@ -104,10 +174,8 @@
                 </div>
 
             </dialog>
-            <!-- ========================================
-            交代履歴ダイアログ
-            ======================================== -->
 
+            <!-- ===== 交代履歴ダイアログ ===== -->
             <dialog id="game-history-dialog"
                     class="game-dialog"
                     aria-labelledby="game-history-dialog-title">
@@ -133,11 +201,8 @@
                 </div>
 
             </dialog>
-            <!-- ============================================
-            ベンチ登録・編集ダイアログ
-            当日の参加選手を選手マスタから選択する。
-            登録確定時のみ試合情報へ反映する。
-            ============================================ -->
+
+            <!-- ===== ベンチ登録・編集ダイアログ ===== -->
             <dialog id="game-bench-dialog"
                     class="game-dialog"
                     aria-labelledby="game-bench-dialog-title">
@@ -148,18 +213,12 @@
                     ベンチ登録・編集
                 </h2>
 
-
-                <!-- ========================================
-                対象学年絞り込み領域
-                ======================================== -->
+                <!-- ===== 対象学年絞り込み領域 ===== -->
                 <div class="bench-filter-area">
 
                     <h3>対象学年</h3>
 
-                    <!--
-                    学年別チェックボックスを
-                    JavaScriptで生成する。
-                    -->
+                    <!-- 学年別チェックボックスをJavaScriptで生成する。 -->
                     <!-- 対象学年の一括選択・解除ボタン -->
                     <div class="game-bench-grade-actions">
 
@@ -179,10 +238,7 @@
 
                 </div>
 
-
-                <!-- ========================================
-                参加選手選択領域
-                ======================================== -->
+                <!-- ===== 参加選手選択領域 ===== -->
                 <div class="section-header">
 
                     <h3>参加選手選択</h3>
@@ -194,11 +250,8 @@
 
                 </div>
 
-
-                <!--
-                選手マスタから選手情報を取得し、選択用チェックボックスを生成する。
-                学年フィルタで非表示となった選手も選択状態は保持する。
-                -->
+                <!-- 選手マスタから選手情報を取得し、選択用チェックボックスを生成する。 -->
+                <!-- 学年フィルタで非表示となった選手も選択状態は保持する。 -->
                 <div id="game-bench-register-list"
                      class="bench-register-list">
                 </div>
@@ -210,10 +263,7 @@
                      role="status">
                 </div>
 
-
-                <!-- ========================================
-                ベンチ登録操作ボタン
-                ============================================ -->
+                <!-- ===== ベンチ登録操作ボタン ===== -->
                 <div class="button-area">
 
                     <!-- 編集内容を破棄して閉じる。 -->
@@ -232,11 +282,9 @@
                 </div>
 
             </dialog>
-            <!-- ============================================
-            試合情報・操作ヘッダー
-            ============================================ -->
-            <div class="game-main-header">
 
+            <!-- ===== 試合情報・操作ヘッダー ===== -->
+            <div class="game-main-header">
 
                 <!-- メニュー -->
                 <details id="game-main-menu"
@@ -318,105 +366,66 @@
 
             </div>
 
-
-            <!-- ============================================
-            試合メイン操作領域
-
-            左側：オーダー
-            中央：守備位置
-            右側：ベンチ選手
-            ============================================ -->
+            <!-- ===== 試合メイン操作領域 ===== -->
+            <!-- 左側：オーダー       -->
+            <!-- 中央：守備位置       -->
+            <!-- 右側：ベンチ選手     -->
             <div class="game-main-layout">
-                <!-- ========================================
-                オーダー表示領域
-                ======================================== -->
+
+                <!-- ===== オーダー表示領域 ===== -->
                 <div class="game-order-panel">
 
                     <h3>オーダー</h3>
 
-                    <!--
-                        1番から9番までのオーダーを
-                        JavaScriptで生成する。
-                    -->
+                    <!-- 1番から9番までのオーダーをJavaScriptで生成する。 -->
                     <div id="game-order-list">
                     </div>
 
                 </div>
 
-                <!-- ========================================
-                守備位置表示領域
-                ======================================== -->
+                <!-- ===== 守備位置表示領域 ===== -->
                 <div class="game-field-panel">
 
                     <h3>守備位置</h3>
 
-                    <!--
-                        グラウンド背景表示領域
-
-                        背景画像はCSSで設定する。
-                        将来的に設定画面から変更可能とする。
-                    -->
+                    <!-- ===== グラウンド背景表示領域 ===== -->
+                    <!-- 背景画像はCSSで設定する。             -->
+                    <!-- 将来的に設定画面から変更可能とする。  -->
                     <div class="game-field">
-
-                        <!--
-                            9つの守備位置をJavaScriptで生成し、
-                            グラウンド背景上に配置する。
-                        -->
+                        <!-- 9つの守備位置をJavaScriptで生成し、グラウンド背景上に配置する。 -->
                         <div id="game-field-positions"
                              class="game-field-positions">
                         </div>
-
                     </div>
-
                 </div>
 
-
-                <!-- ========================================
-                ベンチ選手表示領域
-                ======================================== -->
+                <!-- ===== ベンチ選手表示領域 ===== -->
                 <div class="game-bench-panel">
 
                     <div class="section-header">
-
                         <h3>ベンチ</h3>
-
                         <!-- ベンチ選手数表示 -->
                         <span id="game-bench-count">
                             0人
                         </span>
-
                     </div>
-
-                    <!--
-                        ベンチ登録済み選手のうち、
-                        現在出場していない選手を表示する。
-                    -->
+                    <!-- ベンチ登録済み選手のうち、現在出場していない選手を表示する。 -->
                     <div id="game-bench-list">
                     </div>
-
                 </div>
-
             </div>
 
-
-            <!-- ============================================
-            メッセージ表示領域
-            ============================================ -->
+            <!-- ===== メッセージ表示領域 ===== -->
             <div id="game-main-message"
                  class="status-message"
                  role="status">
             </div>
 
-
-            <!-- ============================================
-            選手交代関連操作領域
-            ============================================ -->
+            <!-- ===== 選手交代関連操作領域 ===== -->
             <div class="game-substitution-actions">
 
-                <!--
-                    交代内容確認画面を表示する。
-                    交代編集中は編集中マークを表示する。
-                -->
+                <!-- 交代内容確認画面を表示する。-->
+                <!-- 代編集中は編集中マークを表示する。 -->
                 <button type="button"
                         id="game-substitution"
                         class="primary-button"
@@ -439,17 +448,12 @@
                         disabled>
                     交代履歴
                 </button>
-
             </div>
-
         </section>
-        <!-- ================================================
-        試合一覧画面
 
-         アプリケーション起動時の初期画面とする。
-         ================================================ -->
+        <!-- ===== 試合一覧画面 ===== -->
+        <!-- アプリケーション起動時の初期画面とする。 -->
         <section id="game-list-screen">
-
 
             <!-- 試合一覧画面ヘッダー -->
             <div class="game-list-header">
@@ -471,91 +475,57 @@
                             class="primary-button">
                         ＋ 新規作成
                     </button>
-
                 </div>
-
             </div>
 
-
-            <!-- ============================================
-            登録試合一覧領域
-            ============================================ -->
+            <!-- ===== 登録試合一覧領域 ===== -->
             <div class="panel">
-
                 <div class="section-header">
-
                     <h3>登録試合一覧</h3>
 
                     <!-- 登録試合数表示 -->
                     <span id="game-count">0件</span>
-
                 </div>
-
 
                 <!-- 試合一覧テーブル -->
                 <div class="table-container">
-
                     <table class="game-table">
-
                         <thead>
-
                             <tr>
-
                                 <th>試合日</th>
                                 <th>対戦相手</th>
                                 <th>試合種別</th>
                                 <th>試合状態</th>
                                 <th>操作</th>
-
                             </tr>
-
                         </thead>
 
-                        <!--
-                            試合情報表示領域
-
-                            JavaScriptで試合情報を取得し、
-                            当日・未来の試合は日付の昇順、
-                            過去の試合は日付の降順に表示する。
-                            当日・未来の試合を優先して表示する。
-                        -->
+                        <!-- ===== 試合情報表示領域 ===== -->
+                        <!-- JavaScriptで試合情報を取得し、当日・未来の試合は日付の昇順 -->
+                        <!-- 過去の試合は日付の降順に表示する。 -->
+                        <!-- 当日・未来の試合を優先して表示する。 -->
                         <tbody id="game-list">
                         </tbody>
-
                     </table>
-
                 </div>
-
             </div>
-
 
             <!-- 試合一覧画面メッセージ表示領域 -->
             <div id="game-list-status"
                  class="status-message"
                  role="status">
             </div>
-
         </section>
 
-
-        <!-- ================================================
-        試合情報登録画面
-
-        新規試合情報の登録時に表示する。
-        アプリケーション起動時は非表示とする。
-        ================================================ -->
+        <!-- ===== 試合情報登録画面 ===== -->
+        <!-- 新規試合情報の登録時に表示する。 -->
+        <!-- アプリケーション起動時は非表示とする。 -->
         <section id="game-register-screen" hidden>
-
             <h2>試合情報登録</h2>
-
             <div class="panel">
-
                 <form id="game-register-form">
-
                     <!-- 試合情報入力領域 -->
                     <div class="game-form-fields">
-
-
                         <!-- 試合日入力 -->
                         <div class="input-group">
 
@@ -563,20 +533,14 @@
                                 試合日
                             </label>
 
-                            <!--
-                                初期値はJavaScriptで
-                                現在日付を設定する。
-                            -->
+                            <!-- 初期値はJavaScriptで現在日付を設定する。 -->
                             <input type="date"
                                    id="game-date"
                                    required>
-
                         </div>
-
 
                         <!-- 対戦相手入力 -->
                         <div class="input-group">
-
                             <label for="game-opponent">
                                 対戦相手
                             </label>
@@ -595,21 +559,15 @@
                                 試合種別
                             </label>
 
-                            <!--
-                                試合種別の選択肢は
-                                JavaScriptで生成する。
-                                初期値は練習試合とする。
-                            -->
+                            <!-- 試合種別の選択肢はJavaScriptで生成する。 -->
+                            <!-- 初期値は練習試合とする。-->
                             <select id="game-type"
                                     required>
                             </select>
-
                         </div>
-
 
                         <!-- 備考入力 -->
                         <div class="input-group">
-
                             <label for="game-memo">
                                 備考（任意）
                             </label>
@@ -617,11 +575,8 @@
                             <textarea id="game-memo"
                                       rows="3">
                             </textarea>
-
                         </div>
-
                     </div>
-
 
                     <!-- 登録処理結果表示領域 -->
                     <div id="game-register-status"
@@ -629,10 +584,8 @@
                          role="status">
                     </div>
 
-
                     <!-- 試合情報登録操作ボタン -->
                     <div class="button-area">
-
                         <!-- 登録を取り消して試合一覧へ戻る -->
                         <button type="button"
                                 id="game-register-cancel">
@@ -645,28 +598,18 @@
                                 class="primary-button">
                             登録
                         </button>
-
                     </div>
-
                 </form>
-
             </div>
-
         </section>
 
-        <!-- ================================================
-        選手マスタ管理画面
-        ================================================ -->
+        <!-- ===== 選手マスタ管理画面 ===== -->
         <section id="player-master-screen" hidden>
-
             <!-- 選手マスタ画面ヘッダー -->
             <div class="game-list-header">
-
                 <h2>選手マスタ管理</h2>
-
                 <!-- 選手マスタ共有用操作ボタン -->
                 <div class="player-master-transfer-actions">
-
                     <!-- 選手マスタのインポート -->
                     <button type="button" id="player-import-button">
                         インポート
@@ -693,24 +636,16 @@
 
             </div>
 
-            <!-- ============================================
-            選手登録・編集領域
-            ============================================ -->
+            <!-- ===== 選手登録・編集領域 ===== -->
             <div class="panel">
-
                 <!-- 登録・編集状態に応じて名称を切り替える -->
                 <h3 id="player-form-title">選手登録</h3>
 
                 <form id="player-form">
-
-
                     <!-- 選手情報入力領域 -->
                     <div class="player-input-area">
-
-
                         <!-- 背番号入力 -->
                         <div class="input-group">
-
                             <label for="player-number">
                                 背番号
                             </label>
@@ -723,7 +658,6 @@
 
                         </div>
 
-
                         <!-- 苗字入力 -->
                         <div class="input-group">
 
@@ -734,9 +668,7 @@
                             <input type="text"
                                    id="player-last-name"
                                    required>
-
                         </div>
-
 
                         <!-- 名前入力 -->
                         <div class="input-group">
@@ -748,9 +680,7 @@
                             <input type="text"
                                    id="player-first-name"
                                    required>
-
                         </div>
-
 
                         <!-- 学年選択 -->
                         <div class="input-group">
@@ -759,22 +689,16 @@
                                 学年
                             </label>
 
-                            <!--
-                                学年の選択肢はJavaScriptで生成する。
-                                constants.jsの学年定義を使用する。
-                            -->
+                            <!-- 学年の選択肢はJavaScriptで生成する。 -->
+                            <!-- constants.jsの学年定義を使用する。 -->
                             <select id="player-grade"
                                     required>
                             </select>
-
                         </div>
-
                     </div>
-
 
                     <!-- 選手登録・編集操作ボタン -->
                     <div class="button-area">
-
                         <!-- 編集状態の場合のみ表示する -->
                         <button type="button"
                                 id="player-edit-cancel"
@@ -788,37 +712,24 @@
                                 class="primary-button">
                             選手追加
                         </button>
-
                     </div>
-
                 </form>
-
             </div>
 
-
-            <!-- ============================================
-            登録選手一覧領域
-            ============================================ -->
+            <!-- ===== 登録選手一覧領域 ===== -->
             <div class="panel">
-
                 <div class="section-header">
-
                     <h3>登録選手一覧</h3>
 
                     <!-- 登録選手数表示 -->
                     <span id="player-count">0人</span>
-
                 </div>
-
 
                 <!-- 選手一覧テーブル -->
                 <div class="table-container">
-
                     <table class="player-table">
-
                         <!-- テーブルヘッダー -->
                         <thead>
-
                             <tr>
                                 <th>背番号</th>
                                 <th>氏名</th>
@@ -826,43 +737,25 @@
                                 <th>学年</th>
                                 <th>操作</th>
                             </tr>
-
                         </thead>
 
-
-                        <!--
-                            選手情報表示領域
-
-                            JavaScriptで選手情報を取得し、
-                            背番号順に行を生成する。
-                        -->
+                        <!-- ===== 選手情報表示領域 ===== -->
+                        <!-- JavaScriptで選手情報を取得し、背番号順に行を生成する。 -->
                         <tbody id="player-list">
                         </tbody>
-
                     </table>
-
                 </div>
-
             </div>
 
-
-            <!-- ============================================
-            メッセージ表示領域
-
-            保存結果やエラーメッセージなどを表示する。
-            ============================================ -->
+            <!-- ===== メッセージ表示領域 ===== -->
+            <!-- 保存結果やエラーメッセージなどを表示する。 -->
             <div id="player-status"
                  class="status-message"
                  role="status">
             </div>
 
-
-            <!-- ============================================
-            選手マスタ保存操作領域
-
-            選手情報の追加・編集・削除は一時データに
-            対して行い、保存ボタン押下時にDBへ反映する。
-            ============================================ -->
+            <!-- ===== 選手マスタ保存操作領域 ===== -->
+            <!-- 選手情報の追加・編集・削除は一時データに対して行い、保存ボタン押下時にDBへ反映する。 -->
             <div class="button-area">
 
                 <!-- 未保存の変更を全て取り消す -->
@@ -872,7 +765,6 @@
                     変更取消
                 </button>
 
-
                 <!-- 選手情報をDBに一括保存する -->
                 <button type="button"
                         id="player-save"
@@ -880,13 +772,8 @@
                         disabled>
                     保存
                 </button>
-
             </div>
-
         </section>
-
     </main>
-
 </body>
-
 </html>

@@ -1,8 +1,7 @@
-/* ========================================
-   野球メンバー交代管理
-   試合中の選手交代処理
-   ======================================== */
-
+// ========================================
+//   野球メンバー交代管理
+//   試合中の選手交代処理
+// ========================================
 import {
     GAME_PLAYING,
     POSITION_LIST,
@@ -10,15 +9,15 @@ import {
 } from "./constants.js";
 
 import {
+    SELECTION_ORDER,
     SELECTION_FIELD,
     SELECTION_BENCH,
     isSameSelection
 } from "./order.js";
 
-
-/* ========================================
-   共通処理
-   ======================================== */
+// ========================================
+// 共通処理
+// ========================================
 
 /**
  * 指定した守備位置の選手に対応する
@@ -162,6 +161,42 @@ function isValidSubstitutionSelection(
     }
 
     switch (selection.type) {
+        // ----------------------------------------
+        // オーダーの選択（代打操作）
+        // ----------------------------------------
+        case SELECTION_ORDER: {
+
+            // 守備交代編集中は代打操作を禁止する。
+            if (game.isEditingSubstitution) {
+                return false;
+            }
+
+            // 打順の範囲を確認する。
+            if (selection.value < 1 ||
+                selection.value > game.temporaryOrder.length) {
+
+                return false;
+            }
+
+            // 打順に対応する選手情報を取得する。
+            const item =
+                game.temporaryOrder[selection.value - 1];
+
+            // 空き打順は操作不可とする。
+            if (item.number === null) {
+                return false;
+            }
+
+            // 代打予約済みの打順か確認する。
+            const reservation = getPinchHitReservation(
+                game,
+                selection.value
+            );
+
+            // 予約済みの場合は予約専用操作を行うため、
+            // 通常の代打選択を禁止する。
+            return reservation === null;
+        }
 
         // ----------------------------------------
         // 守備位置の選択
@@ -196,7 +231,6 @@ function isValidSubstitutionSelection(
             return false;
     }
 }
-
 
 /**
  * 試合中の選手交代操作が可能か判定する。
@@ -240,6 +274,20 @@ export function canSelectSubstitutionTarget(
         return true;
     }
 
+    // ----------------------------------------
+    // オーダーとベンチ選手の組み合わせ
+    // ----------------------------------------
+    if (first.type === SELECTION_ORDER ||
+        second.type === SELECTION_ORDER) {
+
+        // 守備交代編集中は代打操作を禁止する。
+        if (game.isEditingSubstitution) {
+            return false;
+        }
+
+        // オーダーとベンチ間の操作のみ許可する。
+        return getPinchHitSelection(first, second) !== null;
+    }
 
     // ----------------------------------------
     // 守備位置同士の入れ替え
@@ -249,7 +297,6 @@ export function canSelectSubstitutionTarget(
 
         return true;
     }
-
 
     // ----------------------------------------
     // 守備位置とベンチ選手の入れ替え
@@ -304,7 +351,6 @@ export function canSelectSubstitutionTarget(
     return false;
 }
 
-
 /* ========================================
    仮交代処理
    ======================================== */
@@ -330,7 +376,8 @@ export function applySubstitutionSelection(
     // 選択情報の組み合わせを確認する。
     if (!second ||
         !canSelectSubstitutionTarget(game, first, second) ||
-        isSameSelection(first, second)) {
+        isSameSelection(first, second) ||
+        getPinchHitSelection(first, second) !== null) {
 
         throw new Error("選手交代ができません。");
     }
@@ -560,8 +607,10 @@ export function getSubstitutionChanges(game) {
  * @param {Object} game 試合情報
  * @returns {Object} 変更後の試合情報
  */
-export function confirmSubstitution(game) {
-
+export function confirmSubstitution(
+    game,
+    customChanges = null
+) {
     // 試合中かつ交代編集中のみ確定可能とする。
     if (!game ||
         game.status !== GAME_PLAYING ||
@@ -579,8 +628,10 @@ export function confirmSubstitution(game) {
     // ----------------------------------------
     if (hasSubstitutionDifference(nextGame)) {
 
-        // 審判申告用の交代内容を取得する。
-        const changes = getSubstitutionChanges(nextGame);
+        // 交代内容が指定されている場合は指定内容を使用し、
+        // 指定されていない場合は差分から自動生成する。
+        const changes =
+            customChanges ?? getSubstitutionChanges(nextGame);
 
         // 交代履歴を追加する。
         nextGame.substitutionHistory.push({
@@ -676,3 +727,260 @@ export function cancelSubstitution(game) {
     return nextGame;
 }
 
+/* ===== 代打・代打予約処理 ===== */
+
+/**
+ * 選択情報から代打対象の打順と背番号を取得する。
+ *
+ * @param {Object} first 選択元
+ * @param {Object} second 選択先
+ * @returns {Object|null} 代打選択情報
+ */
+export function getPinchHitSelection(first, second) {
+
+    if (!first || !second) {
+        return null;
+    }
+
+    // オーダーからベンチを選択した場合
+    if (first.type === SELECTION_ORDER &&
+        second.type === SELECTION_BENCH) {
+
+        return {
+            battingOrder: first.value,
+            number: second.value
+        };
+    }
+
+    // ベンチからオーダーを選択した場合
+    if (first.type === SELECTION_BENCH &&
+        second.type === SELECTION_ORDER) {
+
+        return {
+            battingOrder: second.value,
+            number: first.value
+        };
+    }
+
+    // 代打操作ではない場合
+    return null;
+}
+
+
+/**
+ * 指定打順の代打予約情報を取得する。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} battingOrder 打順
+ * @returns {Object|null} 代打予約情報
+ */
+export function getPinchHitReservation(
+    game,
+    battingOrder
+) {
+
+    return game.pinchHitReservations.find(
+        item => item.battingOrder === battingOrder
+    ) ?? null;
+}
+
+
+/**
+ * 指定選手を代打として使用可能か判定する。
+ *
+ * 新規代打の確定および予約済み代打の確定で使用する。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} battingOrder 打順
+ * @param {number} number 背番号
+ * @returns {boolean} 使用可能な場合はtrue
+ */
+export function canUsePinchHit(
+    game,
+    battingOrder,
+    number
+) {
+
+    // 試合中のみ代打操作を許可する。
+    if (!game ||
+        game.status !== GAME_PLAYING ||
+        game.isEditingSubstitution) {
+
+        return false;
+    }
+
+    // 指定打順の予約情報を取得する。
+    const reservation = getPinchHitReservation(
+        game,
+        battingOrder
+    );
+
+    // 既存予約と異なる選手は使用不可。
+    if (reservation &&
+        reservation.number !== number) {
+
+        return false;
+    }
+
+    // 同じ選手が別の打順に予約されている場合は不可。
+    const isReservedElsewhere =
+        game.pinchHitReservations.some(
+            item => item.number === number &&
+                item.battingOrder !== battingOrder
+        );
+
+    if (isReservedElsewhere) {
+        return false;
+    }
+
+    // 予約済み代打の有効性確認時は、
+    // 対象予約だけを除外した判定用情報を生成する。
+    // 元の試合情報は変更しない。
+    const checkGame = {
+        ...game,
+
+        pinchHitReservations:
+            game.pinchHitReservations.filter(
+                item => item.battingOrder !== battingOrder
+            )
+    };
+
+    // 既存の選手交代可否判定を使用する。
+    return canSelectSubstitutionTarget(
+        checkGame,
+        {
+            type: SELECTION_ORDER,
+            value: battingOrder
+        },
+        {
+            type: SELECTION_BENCH,
+            value: number
+        }
+    );
+}
+
+
+/**
+ * 代打を予約する。
+ *
+ * オーダー、守備位置、出場情報、
+ * 交代履歴は変更しない。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} battingOrder 打順
+ * @param {number} number 背番号
+ * @returns {Object} 変更後の試合情報
+ */
+export function reservePinchHit(
+    game,
+    battingOrder,
+    number
+) {
+
+    // 代打として使用可能か確認する。
+    if (!canUsePinchHit(game, battingOrder, number)) {
+        throw new Error("代打予約できません。");
+    }
+
+    // 予約済み打順への重複登録を禁止する。
+    if (getPinchHitReservation(game, battingOrder)) {
+        throw new Error("既に代打が予約されています。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // 代打予約情報を追加する。
+    nextGame.pinchHitReservations.push({
+        battingOrder: battingOrder,
+        number: number
+    });
+
+    return nextGame;
+}
+
+
+/**
+ * 代打を確定する。
+ *
+ * 新規代打と予約済み代打の両方に対応する。
+ * 元の選手の打順・守備位置を引き継ぐ。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} battingOrder 打順
+ * @param {number} number 背番号
+ * @returns {Object} 変更後の試合情報
+ */
+export function confirmPinchHit(
+    game,
+    battingOrder,
+    number
+) {
+
+    // 代打として使用可能か確認する。
+    if (!canUsePinchHit(game, battingOrder, number)) {
+        throw new Error("代打を確定できません。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // 打順を配列インデックスに変換する。
+    const index = battingOrder - 1;
+
+    // 背番号のみ変更し、守備位置は引き継ぐ。
+    nextGame.temporaryOrder[index].number = number;
+
+    // 確定対象の代打予約を解除する。
+    nextGame.pinchHitReservations =
+        nextGame.pinchHitReservations.filter(
+            item => item.battingOrder !== battingOrder
+        );
+
+    // 既存の交代確定処理を利用するため、
+    // 一時的に交代編集中状態にする。
+    nextGame.isEditingSubstitution = true;
+
+    // 代打用の交代履歴内容を生成する。
+    const changes = [
+        `${battingOrder}番 ⇐ 背番号${number}（代打）`
+    ];
+
+    // 既存の交代確定処理を実行する。
+    // 確定済みオーダー更新、出場済みフラグ更新、
+    // 交代履歴追加を共通処理で行う。
+    return confirmSubstitution(nextGame, changes);
+}
+
+
+/**
+ * 代打予約を取り消す。
+ *
+ * 実際のオーダーには影響を与えない。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} battingOrder 打順
+ * @returns {Object} 変更後の試合情報
+ */
+export function cancelPinchHitReservation(
+    game,
+    battingOrder
+) {
+
+    // 操作可能状態を確認する。
+    if (!game ||
+        game.status !== GAME_PLAYING ||
+        game.isEditingSubstitution ||
+        !getPinchHitReservation(game, battingOrder)) {
+
+        throw new Error("代打予約を取り消せません。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // 指定された打順の予約のみ解除する。
+    nextGame.pinchHitReservations =
+        nextGame.pinchHitReservations.filter(
+            item => item.battingOrder !== battingOrder
+        );
+
+    return nextGame;
+}

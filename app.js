@@ -71,7 +71,13 @@ import {
     applySubstitutionSelection,
     getSubstitutionChanges,
     confirmSubstitution,
-    cancelSubstitution
+    cancelSubstitution,
+    getPinchHitSelection,
+    getPinchHitReservation,
+    canUsePinchHit,
+    reservePinchHit,
+    confirmPinchHit,
+    cancelPinchHitReservation
 } from "./substitution.js";
 
 /* ============================================================
@@ -249,6 +255,17 @@ let currentGame = null;
  */
 let selectedOrderTarget = null;
 
+/**
+ * 現在操作中の代打情報を保持する。
+ *
+ * battingOrder : 交代対象打順
+ * number       : 代打選手の背番号
+ * isReserved   : 予約済み代打の場合はtrue
+ *
+ * nullの場合は代打未選択状態とする。
+ */
+let pinchHitTarget = null;
+
 /* ============================================================
  * 試合メイン画面HTML要素取得
  * ============================================================ */
@@ -343,6 +360,50 @@ const mainElements = {
 // 学年フィルタの変更による表示・非表示に影響されず、
 // 選手の選択状態を維持するために使用する。
 let benchSelectedNumbers = new Set();
+
+/* ===== 代打・代打予約画面要素 ===== */
+const pinchHitElements = {
+
+    // 代打ダイアログ
+    dialog:
+        document.getElementById("game-pinch-hit-dialog"),
+
+    // ダイアログ見出し
+    title:
+        document.getElementById("game-pinch-hit-dialog-title"),
+
+    // 交代対象打順
+    battingOrder:
+        document.getElementById("game-pinch-hit-batting-order"),
+
+    // 交代元選手
+    before:
+        document.getElementById("game-pinch-hit-before"),
+
+    // 代打選手
+    after:
+        document.getElementById("game-pinch-hit-after"),
+
+    // 処理結果メッセージ
+    status:
+        document.getElementById("game-pinch-hit-status"),
+
+    // 閉じるボタン
+    close:
+        document.getElementById("game-pinch-hit-close"),
+
+    // キャンセル・予約取消ボタン
+    cancel:
+        document.getElementById("game-pinch-hit-cancel"),
+
+    // 予約ボタン
+    reserve:
+        document.getElementById("game-pinch-hit-reserve"),
+
+    // 確定ボタン
+    confirm:
+        document.getElementById("game-pinch-hit-confirm")
+};
 
 /* ===== 交代確認・交代履歴画面要素 ===== */
 const substitutionElements = {
@@ -2104,6 +2165,71 @@ async function closePlayerMasterScreen() {
  * 戻り値 ：なし
  */
 function registerGameEvents() {
+    /* ===== 代打・代打予約関連イベント ===== */
+
+    // 代打ダイアログの閉じるボタン
+    pinchHitElements.close.addEventListener(
+        "click",
+        closePinchHitDialog
+    );
+
+
+    // 代打確定ボタン
+    pinchHitElements.confirm.addEventListener(
+        "click",
+        () => {
+
+            executePinchHitAction("confirm");
+        }
+    );
+
+
+    // 代打予約ボタン
+    pinchHitElements.reserve.addEventListener(
+        "click",
+        () => {
+
+            executePinchHitAction("reserve");
+        }
+    );
+
+
+    // キャンセル・予約取消ボタン
+    pinchHitElements.cancel.addEventListener(
+        "click",
+        () => {
+
+            executePinchHitAction("cancel");
+        }
+    );
+
+
+    // Escキーによるダイアログ終了制御
+    pinchHitElements.dialog.addEventListener(
+        "cancel",
+        event => {
+
+            // 保存処理中は終了操作を禁止する。
+            if (isGameBusy) {
+
+                event.preventDefault();
+            }
+        }
+    );
+
+
+    // ダイアログ終了時の後処理
+    pinchHitElements.dialog.addEventListener(
+        "close",
+        () => {
+
+            // 代打操作中の一時情報を初期化する。
+            if (!pinchHitElements.dialog.open) {
+
+                pinchHitTarget = null;
+            }
+        }
+    );
 
     /* ===== 選手交代関連イベント ===== */
 
@@ -2446,6 +2572,71 @@ function renderGameMainInfo() {
  * ============================================================ */
 
 /**
+ * オーダーに表示する代打予約ボタンを生成する。
+ *
+ * @param {Object} reservation 代打予約情報
+ * @returns {HTMLButtonElement} 代打予約ボタン
+ */
+function createPinchHitReservationButton(reservation) {
+
+    // 選手マスタから代打予約選手を取得する。
+    const player = findPlayer(
+        savedPlayers,
+        reservation.number
+    );
+
+    // 代打予約ボタンを生成する。
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = "game-pinch-hit-reservation";
+
+    // 代打予約表示ラベルを生成する。
+    const label = document.createElement("span");
+
+    label.className = "pinch-hit-reservation-label";
+    label.textContent = "代打予約";
+
+    // 予約選手の背番号と氏名を表示する。
+    const name = document.createElement("span");
+
+    name.className = "pinch-hit-reservation-name";
+
+    name.textContent =
+        `${reservation.number} ${getFullName(player)}`;
+
+    button.appendChild(label);
+    button.appendChild(name);
+
+    // ----------------------------------------
+    // ボタン操作可否判定
+    // ----------------------------------------
+
+    // 試合中かつ守備交代編集中でない場合に
+    // 代打予約ボタンの操作を許可する。
+    button.disabled =
+        isGameBusy ||
+        currentGame.status !== GAME_PLAYING ||
+        currentGame.isEditingSubstitution ||
+        selectedOrderTarget !== null;
+
+    // ----------------------------------------
+    // ボタン押下イベント
+    // ----------------------------------------
+    button.addEventListener("click", () => {
+
+        // 予約済み代打の確認画面を表示する。
+        openPinchHitDialog(
+            reservation.battingOrder,
+            reservation.number,
+            true
+        );
+    });
+
+    return button;
+}
+
+/**
  * 概要   ：現在の編集中オーダーを1番から9番まで表示する。
  *
  * 引数   ：なし
@@ -2540,7 +2731,39 @@ function renderMainOrder() {
         );
 
         // オーダー表示領域に追加する。
-        mainElements.orderList.appendChild(button);
+        // 対象打順の代打予約情報を取得する。
+        const reservation = getPinchHitReservation(
+            currentGame,
+            Number(button.dataset.battingOrder)
+        );
+
+        // ----------------------------------------
+        // 代打予約あり
+        // ----------------------------------------
+        if (reservation !== null) {
+
+            // 現在の選手と代打予約選手を
+            // 横並びに表示するための領域を生成する。
+            const row = document.createElement("div");
+
+            row.className = "game-order-reserved-row";
+
+            // 現在の選手ボタンを追加する。
+            row.appendChild(button);
+
+            // 代打予約選手ボタンを追加する。
+            row.appendChild(
+                createPinchHitReservationButton(reservation)
+            );
+
+            // オーダー一覧に追加する。
+            mainElements.orderList.appendChild(row);
+
+        } else {
+
+            // 代打予約がない場合は通常通り表示する。
+            mainElements.orderList.appendChild(button);
+        }
     }
 }
 
@@ -2602,8 +2825,7 @@ function canSelectGameTarget(
  */
 async function handleOrderSelection(selection) {
 
-    // 試合情報が存在しない場合、
-    // または保存処理中の場合は操作不可。
+    // 試合情報が存在しない場合、または保存処理中の場合は操作不可。
     if (!currentGame || isGameBusy) {
         return;
     }
@@ -2635,7 +2857,6 @@ async function handleOrderSelection(selection) {
         return;
     }
 
-
     // ----------------------------------------
     // 同一箇所の再選択
     // ----------------------------------------
@@ -2651,7 +2872,6 @@ async function handleOrderSelection(selection) {
         return;
     }
 
-
     // ----------------------------------------
     // 2回目の選択操作
     // ----------------------------------------
@@ -2663,6 +2883,38 @@ async function handleOrderSelection(selection) {
         selection
     )) {
         return;
+    }
+
+    // ----------------------------------------
+    // 試合中の代打選択処理
+    // ----------------------------------------
+    if (currentGame.status === GAME_PLAYING) {
+
+        // オーダーとベンチ選手の組み合わせか確認する。
+        const pinchHit = getPinchHitSelection(
+            selectedOrderTarget,
+            selection
+        );
+
+        // 代打操作の場合
+        if (pinchHit !== null) {
+
+            // 通常の選手選択状態を解除する。
+            selectedOrderTarget = null;
+
+            // 選択解除状態を画面に反映する。
+            renderGameMain();
+
+            // 代打確認ダイアログを表示する。
+            openPinchHitDialog(
+                pinchHit.battingOrder,
+                pinchHit.number,
+                false
+            );
+
+            // 通常の守備交代処理は実行しない。
+            return;
+        }
     }
 
     // 選択元の情報を退避する。
@@ -3007,7 +3259,6 @@ function renderMainBench() {
     // 既存のベンチ選手表示を全て削除する。
     mainElements.benchList.replaceChildren();
 
-
     /* --------------------------------------------------------
      * 現在出場中の選手一覧生成
      * -------------------------------------------------------- */
@@ -3024,7 +3275,6 @@ function renderMainBench() {
         }
     }
 
-
     /* --------------------------------------------------------
      * ベンチ選手抽出
      * -------------------------------------------------------- */
@@ -3039,14 +3289,11 @@ function renderMainBench() {
     benchPlayers.sort((a, b) => a.number - b.number);
 
     // ベンチ選手数を表示する。
-    mainElements.benchCount.textContent =
-        `${benchPlayers.length}人`;
-
+    mainElements.benchCount.textContent = `${benchPlayers.length}人`;
 
     /* --------------------------------------------------------
      * ベンチ選手未登録時の表示
      * -------------------------------------------------------- */
-
     if (benchPlayers.length === 0) {
 
         if (currentGame.registeredPlayers.length === 0) {
@@ -3063,11 +3310,9 @@ function renderMainBench() {
         return;
     }
 
-
     /* --------------------------------------------------------
      * ベンチ選手表示
      * -------------------------------------------------------- */
-
     for (const benchPlayer of benchPlayers) {
 
         // 選手マスタから選手情報を取得する。
@@ -3111,6 +3356,18 @@ function renderMainBench() {
             if (registeredPlayer?.hasPlayed) {
 
                 button.append("（出場済）");
+            }
+            // 代打予約中のベンチ選手か確認する。
+            const isReserved =
+                currentGame.pinchHitReservations.some(
+                    item =>
+                        item.number === Number(button.dataset.number)
+                );
+
+            // 代打予約中の場合は予約状態を表示する。
+            if (isReserved) {
+
+                button.append("（予約中）");
             }
         }
 
@@ -3211,6 +3468,406 @@ async function executeGameStateChange(
 }
 
 /* ===== 交代確認ダイアログ処理 ===== */
+/* ===== 代打ダイアログ処理 ===== */
+
+/**
+ * 代打ダイアログ内の選手情報を表示する。
+ *
+ * @param {HTMLElement} target 表示先
+ * @param {string} label 選手情報の見出し
+ * @param {number} number 背番号
+ */
+function renderPinchHitPlayerCard(
+    target,
+    label,
+    number
+) {
+
+    // 選手マスタから選手情報を取得する。
+    const player = findPlayer(savedPlayers, number);
+
+    // 前回の表示内容をクリアする。
+    target.replaceChildren();
+
+
+    // 選手情報の見出しを生成する。
+    const labelElement = document.createElement("span");
+
+    labelElement.className = "pinch-hit-player-label";
+    labelElement.textContent = label;
+
+
+    // 背番号を生成する。
+    const numberElement = document.createElement("span");
+
+    numberElement.className = "pinch-hit-player-number";
+    numberElement.textContent = String(number);
+
+
+    // 氏名を生成する。
+    const nameElement = document.createElement("span");
+
+    nameElement.className = "pinch-hit-player-name";
+    nameElement.textContent = getFullName(player);
+
+
+    // 選手情報を画面に追加する。
+    target.appendChild(labelElement);
+    target.appendChild(numberElement);
+    target.appendChild(nameElement);
+}
+
+
+/**
+ * 代打ダイアログ内の操作ボタンを制御する。
+ */
+function updatePinchHitDialogControls() {
+
+    // 代打情報が存在するか確認する。
+    const hasTarget = pinchHitTarget !== null;
+
+    // 予約済み代打か確認する。
+    const isReserved =
+        hasTarget && pinchHitTarget.isReserved;
+
+    // 現在の試合状態で代打が可能か確認する。
+    const canUse =
+        hasTarget &&
+        canUsePinchHit(
+            currentGame,
+            pinchHitTarget.battingOrder,
+            pinchHitTarget.number
+        );
+
+
+    // 確定ボタンの操作可否を設定する。
+    pinchHitElements.confirm.disabled =
+        isGameBusy || !canUse;
+
+    // 予約済みの場合は予約ボタンを非表示とする。
+    pinchHitElements.reserve.hidden = isReserved;
+
+    pinchHitElements.reserve.disabled =
+        isGameBusy || !canUse || isReserved;
+
+    // 保存処理中は取消・閉じる操作を禁止する。
+    pinchHitElements.cancel.disabled =
+        isGameBusy || !hasTarget;
+
+    pinchHitElements.close.disabled =
+        isGameBusy;
+}
+
+/**
+ * 代打確認ダイアログを表示する。
+ *
+ * @param {number} battingOrder 交代対象打順
+ * @param {number} number 代打選手の背番号
+ * @param {boolean} isReserved 予約済み代打の場合true
+ */
+function openPinchHitDialog(
+    battingOrder,
+    number,
+    isReserved
+) {
+
+    // 操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        currentGame.status !== GAME_PLAYING ||
+        currentGame.isEditingSubstitution ||
+        pinchHitElements.dialog.open) {
+
+        return;
+    }
+
+    // ----------------------------------------
+    // 予約状態の確認
+    // ----------------------------------------
+    if (isReserved) {
+
+        // 予約情報を取得する。
+        const reservation = getPinchHitReservation(
+            currentGame,
+            battingOrder
+        );
+
+        // 対象の予約が存在するか確認する。
+        if (!reservation ||
+            reservation.number !== number) {
+
+            return;
+        }
+
+    } else {
+
+        // 新規代打の場合は選手使用可否を確認する。
+        if (!canUsePinchHit(
+            currentGame,
+            battingOrder,
+            number
+        )) {
+
+            return;
+        }
+    }
+
+    // ----------------------------------------
+    // 操作対象の代打情報を保持
+    // ----------------------------------------
+
+    pinchHitTarget = {
+        battingOrder: battingOrder,
+        number: number,
+        isReserved: isReserved
+    };
+
+    // 現在出場中の選手情報を取得する。
+    const before =
+        currentGame.temporaryOrder[battingOrder - 1];
+
+    // ----------------------------------------
+    // ダイアログ表示内容の設定
+    // ----------------------------------------
+
+    // 新規代打と予約済み代打で見出しを変更する。
+    pinchHitElements.title.textContent =
+        isReserved ? "代打予約" : "代打";
+
+    // 対象打順を表示する。
+    pinchHitElements.battingOrder.textContent =
+        `${battingOrder}番打者`;
+
+    // 交代元選手情報を表示する。
+    renderPinchHitPlayerCard(
+        pinchHitElements.before,
+        "現在の選手",
+        before.number
+    );
+
+    // 代打選手情報を表示する。
+    renderPinchHitPlayerCard(
+        pinchHitElements.after,
+        isReserved ? "予約中の選手" : "代打選手",
+        number
+    );
+
+    // キャンセルボタンの表示名を変更する。
+    pinchHitElements.cancel.textContent =
+        isReserved ? "予約取消" : "キャンセル";
+
+    // 前回のメッセージをクリアする。
+    showGameMessage(
+        pinchHitElements.status,
+        ""
+    );
+
+    // ボタンの操作可否を設定する。
+    updatePinchHitDialogControls();
+
+    // ダイアログを表示する。
+    pinchHitElements.dialog.showModal();
+
+
+    // 予約後に再出場可否などの設定が変更され、
+    // 代打として使用できなくなった場合の表示。
+    if (isReserved &&
+        !canUsePinchHit(
+            currentGame,
+            battingOrder,
+            number
+        )) {
+
+        showGameMessage(
+            pinchHitElements.status,
+            "現在の設定では代打を確定できません。",
+            "error"
+        );
+    }
+}
+
+/**
+ * 代打ダイアログを閉じる。
+ *
+ * 実際のオーダー・代打予約は変更しない。
+ */
+function closePinchHitDialog() {
+
+    // 保存処理中は閉じる操作を禁止する。
+    if (isGameBusy) {
+        return;
+    }
+
+    // 操作中の代打情報を初期化する。
+    pinchHitTarget = null;
+
+    // ダイアログを閉じる。
+    pinchHitElements.dialog.close();
+}
+
+/**
+ * 代打の確定・予約・予約取消を実施する。
+ *
+ * @param {string} action 操作種別
+ *     "confirm" : 代打確定
+ *     "reserve" : 代打予約
+ *     "cancel"  : キャンセル・予約取消
+ */
+async function executePinchHitAction(action) {
+
+    // 操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        !pinchHitTarget ||
+        !pinchHitElements.dialog.open ||
+        currentGame.status !== GAME_PLAYING ||
+        currentGame.isEditingSubstitution) {
+
+        return;
+    }
+
+    // 現在の操作対象情報を取得する。
+    const target = pinchHitTarget;
+
+    // ----------------------------------------
+    // 新規代打のキャンセル
+    // ----------------------------------------
+
+    // 新規代打の場合はまだDBを変更していないため、
+    // ダイアログを閉じるだけで終了する。
+    if (action === "cancel" && !target.isReserved) {
+
+        closePinchHitDialog();
+
+        return;
+    }
+
+    // ----------------------------------------
+    // データ変更処理
+    // ----------------------------------------
+
+    // 保存処理中状態に移行する。
+    isGameBusy = true;
+
+    let success = false;
+    let successMessage = "";
+
+    // 操作ボタンを無効化する。
+    updatePinchHitDialogControls();
+
+    // 前回のメッセージをクリアする。
+    showGameMessage(
+        pinchHitElements.status,
+        ""
+    );
+
+    try {
+
+        let nextGame;
+
+        switch (action) {
+
+            // ----------------------------------------
+            // 代打確定
+            // ----------------------------------------
+            case "confirm":
+
+                nextGame = confirmPinchHit(
+                    currentGame,
+                    target.battingOrder,
+                    target.number
+                );
+
+                successMessage =
+                    "代打を確定しました。";
+
+                break;
+
+            // ----------------------------------------
+            // 代打予約
+            // ----------------------------------------
+            case "reserve":
+
+                nextGame = reservePinchHit(
+                    currentGame,
+                    target.battingOrder,
+                    target.number
+                );
+
+                successMessage =
+                    `${target.battingOrder}番の代打を予約しました。`;
+
+                break;
+
+            // ----------------------------------------
+            // 代打予約取消
+            // ----------------------------------------
+            case "cancel":
+
+                nextGame = cancelPinchHitReservation(
+                    currentGame,
+                    target.battingOrder
+                );
+
+                successMessage =
+                    "代打予約を取り消しました。";
+
+                break;
+
+
+            default:
+
+                throw new Error("未対応の代打操作です。");
+        }
+
+        // 変更後の試合情報をDBに保存する。
+        await saveGame(nextGame);
+
+        // 保存成功後に現在の試合情報を更新する。
+        currentGame = nextGame;
+
+        // 各選択情報を初期化する。
+        selectedOrderTarget = null;
+        pinchHitTarget = null;
+
+        // ダイアログを閉じる。
+        pinchHitElements.dialog.close();
+
+        success = true;
+
+    } catch (error) {
+
+        console.error(error);
+
+        // 保存失敗時は現在の試合情報を維持する。
+        showGameMessage(
+            pinchHitElements.status,
+            `処理に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // 保存処理中状態を解除する。
+        isGameBusy = false;
+
+        // ダイアログ内のボタン制御を更新する。
+        updatePinchHitDialogControls();
+
+        // 最新の試合情報でメイン画面を更新する。
+        renderGameMain();
+    }
+
+    // 正常終了メッセージを表示する。
+    if (success) {
+
+        showGameMessage(
+            mainElements.message,
+            successMessage,
+            "success"
+        );
+    }
+}
 
 /**
  * 交代確認ダイアログの操作ボタンを制御する。

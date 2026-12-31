@@ -320,15 +320,15 @@ const benchElements = {
     submit:
         document.getElementById("game-bench-register-submit"),
 
-    // キャンセルボタン
-    cancel:
-        document.getElementById("game-bench-register-cancel")
-
     // 対象学年の一括チェックボタン
     gradeSelectAll: document.getElementById("game-bench-grade-select-all"),
 
     // 対象学年の一括チェック解除ボタン
     gradeClearAll: document.getElementById("game-bench-grade-clear-all"),
+
+    // キャンセルボタン
+    cancel:
+        document.getElementById("game-bench-register-cancel")
 };
 
 /* ============================================================

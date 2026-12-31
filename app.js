@@ -45,6 +45,11 @@ import {
     loadGame,
     deleteGame,
     saveGame,
+    canStartGame,
+    clearGameOrder,
+    startGame,
+    returnToOrderEditing,
+    finishGame,
     updateRegisteredPlayers
 } from "./games.js";
 
@@ -1875,6 +1880,57 @@ function registerGameEvents() {
     benchElements.gradeClearAll.addEventListener("click", () => {
         setAllBenchGradeFilters(false);
     });
+
+    /* ========================================
+       試合状態変更イベント
+       ======================================== */
+
+    // 試合開始ボタン押下イベント
+    mainElements.start.addEventListener("click", () => {
+
+        executeGameStateChange(
+            startGame,
+            "現在のオーダーで試合を開始しますか？",
+            "試合を開始しました。"
+        );
+    });
+
+
+    // オーダークリアボタン押下イベント
+    mainElements.orderClear.addEventListener("click", () => {
+
+        executeGameStateChange(
+            clearGameOrder,
+            "オーダーをクリアしますか？\n" +
+            "配置済みの選手は全員ベンチに戻ります。",
+            "オーダーをクリアしました。"
+        );
+    });
+
+
+    // オーダー編集ボタン押下イベント
+    mainElements.orderEdit.addEventListener("click", () => {
+
+        executeGameStateChange(
+            returnToOrderEditing,
+            "オーダー編集状態に戻りますか？\n\n" +
+            "試合開始時のオーダーに戻り、\n" +
+            "交代履歴・出場情報・代打予約がリセットされます。",
+            "オーダー編集状態に戻りました。"
+        );
+    });
+
+
+    // 試合終了ボタン押下イベント
+    mainElements.finish.addEventListener("click", () => {
+
+        executeGameStateChange(
+            finishGame,
+            "試合を終了しますか？\n" +
+            "終了後はオーダーや選手交代の変更ができなくなります。",
+            "試合を終了しました。"
+        );
+    });
 }
 
 /* ============================================================
@@ -2526,6 +2582,171 @@ function renderMainBench() {
     }
 }
 
+/* ========================================
+   試合状態変更処理
+   ======================================== */
+
+/**
+ * 試合状態変更およびオーダークリアの
+ * 共通処理を実施する。
+ *
+ * 確認ダイアログ、保存中の操作禁止、
+ * 画面更新、エラー表示を共通化する。
+ *
+ * @param {Function} action 実行する処理
+ * @param {string} confirmMessage 確認メッセージ
+ * @param {string} successMessage 正常終了メッセージ
+ */
+async function executeGameStateChange(
+    action,
+    confirmMessage,
+    successMessage
+) {
+
+    // 試合情報が存在しない場合、
+    // または保存処理中の場合は操作不可。
+    if (!currentGame || isGameBusy) {
+        return;
+    }
+
+    // 選手選択中は試合状態変更を禁止する。
+    if (selectedOrderTarget !== null) {
+        return;
+    }
+
+    // ユーザーに実行確認を行う。
+    if (!window.confirm(confirmMessage)) {
+        return;
+    }
+
+    // メニューを閉じる。
+    mainElements.menu.open = false;
+
+    // 保存処理中状態に変更する。
+    isGameBusy = true;
+
+    let errorMessage = "";
+
+    try {
+
+        // 保存処理中の画面状態を反映する。
+        renderGameMain();
+
+        // 指定された処理を実行する。
+        // 保存成功後に現在の試合情報を更新する。
+        currentGame = await action(currentGame);
+
+        // 選択状態を初期化する。
+        selectedOrderTarget = null;
+
+    } catch (error) {
+
+        console.error(error);
+
+        errorMessage =
+            "処理に失敗しました：" + error.message;
+
+    } finally {
+
+        // 画面描画前に保存処理中状態を解除する。
+        isGameBusy = false;
+
+        // 最新の試合情報で画面を更新する。
+        renderGameMain();
+    }
+
+    // 処理結果を画面に表示する。
+    if (errorMessage !== "") {
+
+        showGameMessage(
+            mainElements.message,
+            errorMessage,
+            "error"
+        );
+
+    } else {
+
+        showGameMessage(
+            mainElements.message,
+            successMessage,
+            "success"
+        );
+    }
+}
+
+/**
+ * 試合状態に応じてメイン画面の
+ * 各操作ボタンの有効・無効を設定する。
+ */
+function updateGameMainControls() {
+
+    // 試合前・試合中の状態を取得する。
+    const isPreparing =
+        currentGame.status === GAME_PREPARING;
+
+    const isPlaying =
+        currentGame.status === GAME_PLAYING;
+
+    // オーダー設定時の選択状態を取得する。
+    const hasSelection =
+        selectedOrderTarget !== null;
+
+    // 交代編集中状態を取得する。
+    const isEditing =
+        currentGame.isEditingSubstitution;
+
+    // オーダーに選手が配置されているか確認する。
+    const hasOrder =
+        currentGame.temporaryOrder.some(
+            item => item.number !== null
+        );
+
+    // 試合状態を変更できない条件をまとめる。
+    const isLocked =
+        isGameBusy || hasSelection || isEditing;
+
+
+    // ----------------------------------------
+    // 試合開始ボタン
+    // ----------------------------------------
+    mainElements.start.disabled =
+        isLocked || !canStartGame(currentGame);
+
+
+    // ----------------------------------------
+    // オーダー編集ボタン
+    // ----------------------------------------
+    mainElements.orderEdit.disabled =
+        isLocked || !isPlaying;
+
+
+    // ----------------------------------------
+    // オーダークリアボタン
+    // ----------------------------------------
+    mainElements.orderClear.disabled =
+        isLocked || !isPreparing || !hasOrder;
+
+
+    // ----------------------------------------
+    // ベンチ登録ボタン
+    // ----------------------------------------
+    mainElements.benchRegister.disabled =
+        isGameBusy || !isPreparing;
+
+
+    // ----------------------------------------
+    // 試合終了ボタン
+    // ----------------------------------------
+    mainElements.finish.disabled =
+        isLocked || !isPlaying;
+
+
+    // ----------------------------------------
+    // 試合一覧へ戻るボタン
+    // ----------------------------------------
+    mainElements.back.disabled =
+        isGameBusy;
+}
 
 /* ============================================================
  * 試合メイン画面全体表示処理
@@ -2557,13 +2778,8 @@ function renderGameMain() {
     // ベンチ選手を表示する。
     renderMainBench();
 
-    // 試合開始後、または保存処理中は
-    // ベンチ登録操作を禁止する。
-    mainElements.benchRegister.disabled =
-        isGameBusy || currentGame.status !== GAME_PREPARING;
-
-    // 保存処理中は試合一覧への移動を禁止する。
-    mainElements.back.disabled = isGameBusy;
+    // 試合状態に応じた操作ボタンの状態を設定する。
+    updateGameMainControls();
 
     // メッセージ表示を初期化する。
     showGameMessage(

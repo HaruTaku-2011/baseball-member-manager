@@ -21,6 +21,7 @@ import {
     GAME_TYPE_OFFICIAL,
     DEFAULT_GAME_TYPE,
     DEFAULT_ALLOW_REENTRY,
+    POSITION_LIST,
     STARTING_MEMBER_COUNT
 } from "./constants.js";
 
@@ -735,5 +736,243 @@ export async function updateRegisteredPlayers(
     await saveGame(nextGame);
 
     // 保存に成功した試合情報を返却する。
+    return nextGame;
+}
+/* ========================================
+   試合状態管理処理
+   ======================================== */
+
+/**
+ * 試合開始が可能か判定する。
+ *
+ * 9人全員の打順と守備位置が設定され、
+ * 選手および守備位置の重複がない場合に
+ * 試合開始を許可する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {boolean} 試合開始可能な場合はtrue
+ */
+export function canStartGame(game) {
+
+    // 試合開始前のみ試合開始を許可する。
+    if (!game || game.status !== GAME_PREPARING) {
+        return false;
+    }
+
+    const order = game.temporaryOrder;
+
+    // オーダー情報の件数を確認する。
+    if (order.length !== STARTING_MEMBER_COUNT) {
+        return false;
+    }
+
+    // 選手番号と守備位置の重複確認用Set
+    const numbers = new Set();
+    const positions = new Set();
+
+    for (const item of order) {
+
+        // 選手または守備位置が未設定の場合は不可。
+        if (item.number === null ||
+            item.position === null) {
+            return false;
+        }
+
+        // ベンチ登録済みの選手か確認する。
+        const isRegistered =
+            game.registeredPlayers.some(
+                player => player.number === item.number
+            );
+
+        if (!isRegistered) {
+            return false;
+        }
+
+        // 有効な守備位置か確認する。
+        if (!POSITION_LIST.includes(item.position)) {
+            return false;
+        }
+
+        // 選手または守備位置の重複を確認する。
+        if (numbers.has(item.number) ||
+            positions.has(item.position)) {
+            return false;
+        }
+
+        numbers.add(item.number);
+        positions.add(item.position);
+    }
+
+    return true;
+}
+
+
+/**
+ * オーダー情報をクリアする。
+ *
+ * ベンチ登録情報は維持する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Promise<Object>} 変更後の試合情報
+ */
+export async function clearGameOrder(game) {
+
+    // 試合開始前のみクリアを許可する。
+    if (!game || game.status !== GAME_PREPARING) {
+        throw new Error("オーダーをクリアできません。");
+    }
+
+    // 元の試合情報に影響を与えないようにコピーする。
+    const nextGame = structuredClone(game);
+
+    // オーダー情報を未設定状態にする。
+    nextGame.temporaryOrder = createEmptyOrder();
+
+    // 試合情報を保存する。
+    await saveGame(nextGame);
+
+    return nextGame;
+}
+
+
+/**
+ * 試合を開始する。
+ *
+ * 現在のオーダーをスターティングオーダー
+ * および確定済みオーダーとして保存する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Promise<Object>} 変更後の試合情報
+ */
+export async function startGame(game) {
+
+    // 試合開始条件を確認する。
+    if (!canStartGame(game)) {
+        throw new Error("試合開始条件を満たしていません。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // スターティングオーダーを保存する。
+    nextGame.startingOrder =
+        structuredClone(nextGame.temporaryOrder);
+
+    // 現在の確定済みオーダーを保存する。
+    nextGame.confirmedOrder =
+        structuredClone(nextGame.temporaryOrder);
+
+    // スターティングメンバーの背番号を取得する。
+    const startingNumbers = new Set(
+        nextGame.startingOrder.map(item => item.number)
+    );
+
+    // スターティングメンバーを出場済みにする。
+    nextGame.registeredPlayers.forEach(player => {
+
+        player.hasPlayed =
+            startingNumbers.has(player.number);
+    });
+
+    // 交代編集中状態を初期化する。
+    nextGame.isEditingSubstitution = false;
+
+    // 試合状態を試合中に変更する。
+    nextGame.status = GAME_PLAYING;
+
+    // 試合情報を保存する。
+    await saveGame(nextGame);
+
+    return nextGame;
+}
+
+
+/**
+ * 試合開始前のオーダー編集状態に戻す。
+ *
+ * スターティングオーダーに復元し、
+ * 試合開始後の情報を初期化する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Promise<Object>} 変更後の試合情報
+ */
+export async function returnToOrderEditing(game) {
+
+    // 試合中のみオーダー編集状態への復帰を許可する。
+    if (!game || game.status !== GAME_PLAYING) {
+        throw new Error("オーダー編集状態に戻せません。");
+    }
+
+    // 交代編集中は操作不可とする。
+    if (game.isEditingSubstitution) {
+        throw new Error("選手交代編集中です。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // 試合開始時のオーダーに復元する。
+    nextGame.temporaryOrder =
+        structuredClone(nextGame.startingOrder);
+
+    // 確定済みオーダー情報を初期化する。
+    nextGame.startingOrder = createEmptyOrder();
+    nextGame.confirmedOrder = createEmptyOrder();
+
+    // 全登録選手を未出場状態に戻す。
+    nextGame.registeredPlayers.forEach(player => {
+
+        player.hasPlayed = false;
+    });
+
+    // 交代履歴を初期化する。
+    nextGame.substitutionHistory = [];
+
+    // 代打予約情報を初期化する。
+    nextGame.pinchHitReservations = [];
+
+    // 交代編集中状態を初期化する。
+    nextGame.isEditingSubstitution = false;
+
+    // 試合状態を試合前に戻す。
+    nextGame.status = GAME_PREPARING;
+
+    // 試合情報を保存する。
+    await saveGame(nextGame);
+
+    return nextGame;
+}
+
+
+/**
+ * 試合を終了する。
+ *
+ * 終了時点のオーダー、出場情報、
+ * 交代履歴を維持する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Promise<Object>} 変更後の試合情報
+ */
+export async function finishGame(game) {
+
+    // 試合中のみ試合終了を許可する。
+    if (!game || game.status !== GAME_PLAYING) {
+        throw new Error("試合を終了できません。");
+    }
+
+    // 未確定の交代がある場合は終了不可とする。
+    if (game.isEditingSubstitution) {
+        throw new Error("選手交代編集中です。");
+    }
+
+    const nextGame = structuredClone(game);
+
+    // 未実施の代打予約をクリアする。
+    nextGame.pinchHitReservations = [];
+
+    // 試合状態を試合終了に変更する。
+    nextGame.status = GAME_FINISHED;
+
+    // 試合情報を保存する。
+    await saveGame(nextGame);
+
     return nextGame;
 }

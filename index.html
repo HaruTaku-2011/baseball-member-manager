@@ -583,14 +583,35 @@
         </section>
 
         <!-- ================================================
-     選手マスタ管理画面
-     ================================================ -->
+        選手マスタ管理画面
+        ================================================ -->
         <section id="player-master-screen" hidden>
 
             <!-- 選手マスタ画面ヘッダー -->
             <div class="game-list-header">
 
                 <h2>選手マスタ管理</h2>
+
+                <!-- 選手マスタ共有用操作ボタン -->
+                <div class="player-master-transfer-actions">
+
+                    <!-- 選手マスタのインポート -->
+                    <button type="button" id="player-import-button">
+                        インポート
+                    </button>
+
+                    <!-- 選手マスタのエクスポート -->
+                    <button type="button" id="player-export-button">
+                        エクスポート
+                    </button>
+
+                    <!-- インポートするJSONファイルの選択欄 -->
+                    <input type="file"
+                           id="player-import-file"
+                           accept=".json,application/json"
+                           hidden>
+
+                </div>
 
                 <!-- 試合一覧画面へ戻る -->
                 <button type="button"

@@ -35,6 +35,8 @@ import {
     getCurrentGrade,
     getGradeName,
     getFullName,
+    createPlayerExportJson,
+    parsePlayerImportJson,
     getShortName
 } from "./players.js";
 
@@ -134,6 +136,24 @@ let isGameBusy = false;
 // 試合一覧読み込み完了フラグ
 let isGameListReady = false;
 
+/* ========================================
+   選手マスタ共有機能：画面要素
+   ======================================== */
+
+const playerTransferElements = {
+
+    // インポートボタン
+    importButton:
+        document.getElementById("player-import-button"),
+
+    // エクスポートボタン
+    exportButton:
+        document.getElementById("player-export-button"),
+
+    // インポートファイル選択欄
+    importFile:
+        document.getElementById("player-import-file")
+};
 
 /* ============================================================
  * 試合管理画面HTML要素取得
@@ -522,6 +542,17 @@ function updateControls() {
     elements.discard.disabled =
         locked || isEditing || !changed;
 
+    // ----------------------------------------
+    // 選手マスタ インポート・エクスポート制御
+    // ----------------------------------------
+
+    // 初期化未完了、DB処理中、個別選手編集中、
+    // または未保存変更がある場合は操作不可とする。
+    playerTransferElements.importButton.disabled =
+        locked || isEditing || changed;
+
+    playerTransferElements.exportButton.disabled =
+        locked || isEditing || changed;
 
     /* --------------------------------------------------------
      * 選手一覧内の操作ボタン制御
@@ -969,11 +1000,233 @@ function removePlayer(number) {
     }
 }
 
+/* ========================================
+   選手マスタ エクスポート処理
+   ======================================== */
+
+/**
+ * 保存済み選手情報をJSONファイルとして
+ * エクスポートする。
+ */
+function exportPlayerMaster() {
+
+    // 操作不可状態の場合は処理しない。
+    if (playerTransferElements.exportButton.disabled ||
+        isBusy) {
+        return;
+    }
+
+    let objectUrl = null;
+
+    try {
+
+        // 保存済み選手情報からJSON文字列を生成する。
+        const jsonText =
+            createPlayerExportJson(savedPlayers);
+
+        // JSONファイルとして扱うための
+        // Blobオブジェクトを生成する。
+        const blob = new Blob(
+            [jsonText],
+            { type: "application/json;charset=utf-8" }
+        );
+
+        // ファイルダウンロード用の一時URLを生成する。
+        objectUrl = URL.createObjectURL(blob);
+
+        // ダウンロード用リンクを生成する。
+        const link = document.createElement("a");
+
+        link.href = objectUrl;
+
+        // ファイル名にエクスポート日を付与する。
+        link.download =
+            `baseball-players-${getTodayDate()}.json`;
+
+        // 生成したリンクからダウンロードを開始する。
+        document.body.appendChild(link);
+
+        try {
+
+            link.click();
+
+        } finally {
+
+            // 不要となったリンクを削除する。
+            link.remove();
+        }
+
+        // ダウンロード開始メッセージを表示する。
+        showMessage(
+            `${savedPlayers.length}人の選手情報の` +
+            "エクスポートを開始しました。",
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        showMessage(
+            `エクスポートに失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // ダウンロード処理で使用した一時URLを解放する。
+        if (objectUrl !== null) {
+
+            setTimeout(() => {
+
+                URL.revokeObjectURL(objectUrl);
+
+            }, 60000);
+        }
+    }
+}
+
+/* ========================================
+   選手マスタ インポート処理
+   ======================================== */
+
+/**
+ * JSONファイルから選手情報を読み込み、
+ * 現在の選手マスタを全件置き換える。
+ *
+ * @param {File} file インポート対象ファイル
+ */
+async function importPlayerMaster(file) {
+
+    // 操作可能状態を確認する。
+    if (!isReady ||
+        isBusy ||
+        editingNumber !== null ||
+        hasChanges() ||
+        !file) {
+
+        return;
+    }
+
+    // DB処理中状態に移行する。
+    isBusy = true;
+
+    // 各操作ボタンを無効化する。
+    updateControls();
+
+    showMessage("ファイルを読み込んでいます。");
+
+    try {
+
+        // ----------------------------------------
+        // ファイル読み込み・データ検証
+        // ----------------------------------------
+
+        // 選択されたファイルの内容を取得する。
+        const jsonText = await file.text();
+
+        // JSONデータを解析し、
+        // 全選手情報の有効性を確認する。
+        const importedPlayers =
+            parsePlayerImportJson(jsonText);
+
+
+        // ----------------------------------------
+        // 上書き確認
+        // ----------------------------------------
+
+        let confirmMessage =
+            "選手マスタをインポートしますか？\n\n" +
+            `現在の登録人数：${savedPlayers.length}人\n` +
+            `インポート人数：${importedPlayers.length}人\n\n` +
+            "現在の選手情報は全て置き換えられます。";
+
+        // 0人のファイルを取り込む場合は、
+        // 全選手が削除されることを明示する。
+        if (importedPlayers.length === 0) {
+
+            confirmMessage +=
+                "\n\n注意：全選手が削除されます。";
+        }
+
+        // 試合情報は背番号を参照しているため、
+        // 選手マスタの変更による影響を通知する。
+        confirmMessage +=
+            "\n\n登録済み試合の選手表示にも" +
+            "影響する場合があります。";
+
+        // 実行確認を行う。
+        const result = window.confirm(confirmMessage);
+
+        if (!result) {
+
+            showMessage(
+                "インポートを取り消しました。"
+            );
+
+            return;
+        }
+
+
+        // ----------------------------------------
+        // 選手情報の保存
+        // ----------------------------------------
+
+        showMessage("選手情報を保存しています。");
+
+        // 既存の選手マスタ保存処理を使用する。
+        // 全選手の置き換えを一括で実施する。
+        await savePlayers(importedPlayers);
+
+
+        // ----------------------------------------
+        // 画面表示用データの更新
+        // ----------------------------------------
+
+        // 保存成功後に保存済みデータを更新する。
+        savedPlayers = structuredClone(importedPlayers);
+
+        // 編集用データも更新する。
+        workingPlayers = structuredClone(savedPlayers);
+
+        // 既存の入力欄初期化処理を実行する。
+        resetPlayerForm();
+
+        // 選手一覧を再表示する。
+        renderPlayers();
+
+        // 正常終了メッセージを表示する。
+        showMessage(
+            `${savedPlayers.length}人の選手情報を` +
+            "インポートしました。",
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        // ファイル読み込み、データ検証、
+        // または保存時のエラーを表示する。
+        showMessage(
+            `インポートに失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // 正常・異常終了にかかわらず、
+        // DB処理中状態を解除する。
+        isBusy = false;
+
+        // 各操作ボタンの状態を更新する。
+        updateControls();
+    }
+}
 
 /* ============================================================
  * 選手マスタ保存処理
  * ============================================================ */
-
 /**
  * 概要   ：編集中選手一覧をDBへ一括保存する。
  *
@@ -3385,6 +3638,51 @@ async function initialize() {
     elements.editCancel.addEventListener(
         "click",
         cancelPlayerEdit
+    );
+
+    /* ========================================
+       選手マスタ共有機能のイベント登録
+       ======================================== */
+
+    // エクスポートボタン押下イベント
+    playerTransferElements.exportButton.addEventListener(
+        "click",
+        () => {
+            exportPlayerMaster();
+        }
+    );
+
+
+    // インポートボタン押下イベント
+    playerTransferElements.importButton.addEventListener(
+        "click",
+        () => {
+
+            // ファイル選択ダイアログを表示する。
+            playerTransferElements.importFile.click();
+        }
+    );
+
+
+    // インポートファイル選択イベント
+    playerTransferElements.importFile.addEventListener(
+        "change",
+        () => {
+
+            // 選択されたファイルを取得する。
+            const file =
+                playerTransferElements.importFile.files[0];
+
+            // 同じファイルを再度選択した場合も
+            // changeイベントが発生するように初期化する。
+            playerTransferElements.importFile.value = "";
+
+            // ファイルが選択された場合のみ処理する。
+            if (file) {
+
+                importPlayerMaster(file);
+            }
+        }
     );
 
     elements.save.addEventListener(

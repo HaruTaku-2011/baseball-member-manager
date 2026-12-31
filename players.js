@@ -404,3 +404,224 @@ export async function savePlayers(players) {
     // 選手マスタを全件置き換える。
     await replaceAllRecords(STORE_PLAYERS, records);
 }
+
+/* ========================================
+  選手マスタ インポート・エクスポート処理
+  ======================================== */
+
+// 選手マスタファイルのフォーマットバージョン
+const PLAYER_FILE_FORMAT_VERSION = 1;
+
+
+/**
+ * 選手マスタのファイル入出力用データを検証する。
+ *
+ * 必須項目、データ型、背番号の重複を確認し、
+ * 必要な項目のみを抽出した選手情報を返す。
+ *
+ * @param {Array} players 選手情報
+ * @returns {Array} 検証済みの選手情報
+ */
+function validatePlayerFileData(players) {
+
+    // 選手情報が配列であることを確認する。
+    if (!Array.isArray(players)) {
+        throw new Error("選手情報の形式が正しくありません。");
+    }
+
+    // 背番号の重複確認用Set
+    const numbers = new Set();
+
+    // 検証済み選手情報の格納先
+    const validatedPlayers = [];
+
+
+    // 全選手情報を順番に検証する。
+    players.forEach((player, index) => {
+
+        // エラー表示用のデータ番号
+        const row = index + 1;
+
+        // 選手情報がオブジェクトであることを確認する。
+        if (!player ||
+            typeof player !== "object" ||
+            Array.isArray(player)) {
+
+            throw new Error(
+                `${row}件目の選手情報が正しくありません。`
+            );
+        }
+
+
+        // ----------------------------------------
+        // 背番号チェック
+        // ----------------------------------------
+        if (!Number.isSafeInteger(player.number) ||
+            player.number < 0) {
+
+            throw new Error(
+                `${row}件目の背番号が正しくありません。`
+            );
+        }
+
+        // 背番号の重複チェック
+        if (numbers.has(player.number)) {
+
+            throw new Error(
+                `背番号 ${player.number} が重複しています。`
+            );
+        }
+
+        numbers.add(player.number);
+
+
+        // ----------------------------------------
+        // 苗字チェック
+        // ----------------------------------------
+        if (typeof player.lastName !== "string" ||
+            player.lastName.trim() === "") {
+
+            throw new Error(
+                `${row}件目の苗字が正しくありません。`
+            );
+        }
+
+
+        // ----------------------------------------
+        // 名前チェック
+        // ----------------------------------------
+        if (typeof player.firstName !== "string" ||
+            player.firstName.trim() === "") {
+
+            throw new Error(
+                `${row}件目の名前が正しくありません。`
+            );
+        }
+
+
+        // ----------------------------------------
+        // 入学年度チェック
+        // ----------------------------------------
+        if (!Number.isSafeInteger(player.enrollmentYear) ||
+            player.enrollmentYear < 1 ||
+            player.enrollmentYear > 9999) {
+
+            throw new Error(
+                `${row}件目の入学年度が正しくありません。`
+            );
+        }
+
+
+        // ----------------------------------------
+        // 検証済みデータの生成
+        // ----------------------------------------
+
+        // 選手マスタで使用する4項目のみ抽出する。
+        validatedPlayers.push({
+            number: player.number,
+            lastName: player.lastName.trim(),
+            firstName: player.firstName.trim(),
+            enrollmentYear: player.enrollmentYear
+        });
+    });
+
+    // 背番号の昇順に並び替える。
+    validatedPlayers.sort(
+        (a, b) => a.number - b.number
+    );
+
+    return validatedPlayers;
+}
+
+
+/**
+ * 選手マスタのエクスポート用JSONを生成する。
+ *
+ * @param {Array} players 保存済み選手情報
+ * @returns {string} JSON形式の文字列
+ */
+export function createPlayerExportJson(players) {
+
+    // エクスポート対象の選手情報を検証する。
+    const validatedPlayers =
+        validatePlayerFileData(players);
+
+    // エクスポート用データを生成する。
+    const exportData = {
+
+        // ファイルのフォーマットバージョン
+        formatVersion: PLAYER_FILE_FORMAT_VERSION,
+
+        // 選手情報
+        players: validatedPlayers
+    };
+
+    // JSON形式の文字列に変換する。
+    // インデントを4文字とし、テキストでも
+    // 内容を確認しやすいようにする。
+    return JSON.stringify(exportData, null, 4);
+}
+
+
+/**
+ * インポート用JSONから選手情報を取得する。
+ *
+ * この関数ではデータの検証のみを実施し、
+ * DBへの保存は行わない。
+ *
+ * @param {string} jsonText JSON形式の文字列
+ * @returns {Array} 検証済みの選手情報
+ */
+export function parsePlayerImportJson(jsonText) {
+
+    let importData;
+
+    // ----------------------------------------
+    // JSONデータ読み込み
+    // ----------------------------------------
+    try {
+
+        // 前後の空白を除去してから
+        // JSON文字列をオブジェクトに変換する。
+        importData = JSON.parse(jsonText.trim());
+
+    } catch (error) {
+
+        throw new Error(
+            "JSONファイルの形式が正しくありません。"
+        );
+    }
+
+
+    // ----------------------------------------
+    // ファイル形式チェック
+    // ----------------------------------------
+    if (!importData ||
+        typeof importData !== "object" ||
+        Array.isArray(importData)) {
+
+        throw new Error(
+            "選手マスタファイルではありません。"
+        );
+    }
+
+
+    // ----------------------------------------
+    // フォーマットバージョンチェック
+    // ----------------------------------------
+    if (importData.formatVersion !==
+        PLAYER_FILE_FORMAT_VERSION) {
+
+        throw new Error(
+            "対応していないファイルバージョンです。"
+        );
+    }
+
+
+    // ----------------------------------------
+    // 選手情報チェック
+    // ----------------------------------------
+
+    // 全選手情報を検証し、正常な場合のみ返す。
+    return validatePlayerFileData(importData.players);
+}

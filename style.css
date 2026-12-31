@@ -1290,3 +1290,17 @@ button:disabled {
     font-size: 13px;
     min-height: 32px;
 }
+
+/* ========================================
+   選手マスタ共有機能
+   ======================================== */
+
+/* インポート・エクスポートボタンを
+   画面右側に横並びで配置する */
+.player-master-transfer-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}

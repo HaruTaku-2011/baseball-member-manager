@@ -52,7 +52,8 @@ import {
     startGame,
     returnToOrderEditing,
     finishGame,
-    updateRegisteredPlayers
+    updateRegisteredPlayers,
+    updateGameReentry
 } from "./games.js";
 
 import {
@@ -360,6 +361,17 @@ const mainElements = {
 // 学年フィルタの変更による表示・非表示に影響されず、
 // 選手の選択状態を維持するために使用する。
 let benchSelectedNumbers = new Set();
+
+/* ==================================================
+ * 試合設定画面の要素取得
+ * ================================================== */
+const settingsElements = {
+    dialog: document.getElementById("game-settings-dialog"),
+    allowReentry: document.getElementById("game-settings-allow-reentry"),
+    status: document.getElementById("game-settings-status"),
+    cancel: document.getElementById("game-settings-cancel"),
+    save: document.getElementById("game-settings-save")
+};
 
 /* ===== 代打・代打予約画面要素 ===== */
 const pinchHitElements = {
@@ -2165,6 +2177,36 @@ async function closePlayerMasterScreen() {
  * 戻り値 ：なし
  */
 function registerGameEvents() {
+
+    // 試合設定画面表示イベント
+    mainElements.settings.addEventListener(
+        "click",
+        openGameSettings
+    );
+
+    // 試合設定保存イベント
+    settingsElements.save.addEventListener(
+        "click",
+        saveGameSettings
+    );
+
+    // 試合設定キャンセルイベント
+    settingsElements.cancel.addEventListener(
+        "click",
+        cancelGameSettings
+    );
+
+    // DB処理中のESCキーによる画面閉鎖を禁止する。
+    settingsElements.dialog.addEventListener(
+        "cancel",
+        event => {
+
+            if (isGameBusy) {
+                event.preventDefault();
+            }
+        }
+    );
+
     /* ===== 代打・代打予約関連イベント ===== */
 
     // 代打ダイアログの閉じるボタン
@@ -4261,6 +4303,10 @@ function updateGameMainControls() {
     mainElements.back.disabled =
         isGameBusy;
 
+    // 試合前および試合中のみ設定変更を許可する。
+    mainElements.settings.disabled =
+        isGameBusy || (!isPreparing && !isPlaying);
+
     // ----------------------------------------
     // 交代ボタン
     // ----------------------------------------
@@ -5046,3 +5092,168 @@ async function initialize() {
  * ============================================================ */
 
 initialize();
+
+/* ==================================================
+* 試合設定画面関連処理
+* ================================================== */
+
+/**
+ * 概要   ：試合設定画面を表示する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function openGameSettings() {
+
+    // 試合情報および操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        settingsElements.dialog.open) {
+
+        return;
+    }
+
+    // 試合前または試合中のみ設定変更を許可する。
+    if (currentGame.status !== GAME_PREPARING &&
+        currentGame.status !== GAME_PLAYING) {
+
+        return;
+    }
+
+    // メニューを閉じる。
+    mainElements.menu.open = false;
+
+    // 現在保存されている設定値を画面に反映する。
+    settingsElements.allowReentry.checked =
+        currentGame.allowReentry === true;
+
+    // 前回のメッセージをクリアする。
+    showGameMessage(settingsElements.status, "");
+
+    // 画面の操作可否を更新する。
+    updateGameSettingsControls();
+
+    // 設定画面を表示する。
+    settingsElements.dialog.showModal();
+}
+
+/**
+ * 概要   ：試合設定画面の操作可否を更新する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function updateGameSettingsControls() {
+
+    // DB処理中は画面操作を禁止する。
+    settingsElements.allowReentry.disabled = isGameBusy;
+    settingsElements.cancel.disabled = isGameBusy;
+    settingsElements.save.disabled = isGameBusy;
+}
+
+/**
+ * 概要   ：試合設定情報を保存する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：Promise<void>
+ */
+async function saveGameSettings() {
+
+    // 操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        !settingsElements.dialog.open) {
+
+        return;
+    }
+
+    // 画面から再出場可否設定を取得する。
+    const allowReentry =
+        settingsElements.allowReentry.checked;
+
+    // 設定変更がない場合はDB保存を行わず画面を閉じる。
+    if (currentGame.allowReentry === allowReentry) {
+
+        settingsElements.dialog.close();
+
+        return;
+    }
+
+    // DB処理中状態に移行する。
+    isGameBusy = true;
+
+    updateGameSettingsControls();
+
+    showGameMessage(
+        settingsElements.status,
+        "保存中です。"
+    );
+
+    // 保存結果を保持する。
+    let isSaved = false;
+
+    try {
+
+        // 試合設定情報を更新し、DBへ保存する。
+        currentGame = await updateGameReentry(
+            currentGame,
+            allowReentry
+        );
+
+        // 設定変更により選択可能な選手が変わるため、
+        // 現在の選手選択状態を解除する。
+        selectedOrderTarget = null;
+
+        // 設定画面を閉じる。
+        settingsElements.dialog.close();
+
+        isSaved = true;
+
+    } catch (error) {
+
+        // 保存失敗時は設定画面を閉じず、
+        // エラーメッセージを表示する。
+        showGameMessage(
+            settingsElements.status,
+            `設定の保存に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // DB処理中状態を解除する。
+        isGameBusy = false;
+
+        // 各画面の操作可否および表示内容を更新する。
+        updateGameSettingsControls();
+
+        renderGameMain();
+    }
+
+    // 保存成功時はメイン画面にメッセージを表示する。
+    if (isSaved) {
+
+        showGameMessage(
+            mainElements.message,
+            "試合設定を保存しました。",
+            "success"
+        );
+    }
+}
+
+/**
+ * 概要   ：設定変更を破棄して設定画面を閉じる。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function cancelGameSettings() {
+
+    // DB処理中はキャンセルを禁止する。
+    if (isGameBusy) {
+        return;
+    }
+
+    // 設定内容を保存せず画面を閉じる。
+    settingsElements.dialog.close();
+}

@@ -976,3 +976,77 @@ export async function finishGame(game) {
 
     return nextGame;
 }
+
+/* ==================================================
+ * 再出場可否設定更新処理
+ * ================================================== */
+
+/**
+ * 概要   ：試合情報の再出場可否設定を更新し、DBへ保存する。
+ *
+ * 引数   ：game         更新対象の試合情報
+ *          allowReentry 再出場可否
+ *
+ * 戻り値 ：更新後の試合情報
+ */
+export async function updateGameReentry(game, allowReentry) {
+
+    // 試合前または試合中のみ設定変更を許可する。
+    if (game.status !== GAME_PREPARING &&
+        game.status !== GAME_PLAYING) {
+
+        throw new Error("この試合の設定は変更できません。");
+    }
+
+    // 設定値の型を確認する。
+    if (typeof allowReentry !== "boolean") {
+        throw new Error("再出場可否の設定値が不正です。");
+    }
+
+    // 再出場不可へ変更する際、未確定の交代内容を確認する。
+    if (!allowReentry &&
+        game.status === GAME_PLAYING &&
+        game.isEditingSubstitution) {
+
+        // 交代確定前の出場選手の背番号を取得する。
+        const confirmedNumbers = new Set(
+            game.confirmedOrder.map(member => member.number)
+        );
+
+        // 未確定の交代に再出場選手が含まれているか確認する。
+        const hasReentryPlayer = game.temporaryOrder.some(member => {
+
+            // 未設定または交代前から出場中の選手は対象外とする。
+            if (member.number === null ||
+                confirmedNumbers.has(member.number)) {
+
+                return false;
+            }
+
+            // ベンチ登録情報から出場済みか確認する。
+            return game.registeredPlayers.some(player =>
+                player.number === member.number &&
+                player.hasPlayed
+            );
+        });
+
+        // 設定変更によって交代内容が不正になることを防止する。
+        if (hasReentryPlayer) {
+            throw new Error(
+                "再出場選手を含む未確定の交代があります。先に交代を確定または取り消してください。"
+            );
+        }
+    }
+
+    // 元の試合情報に影響を与えないようディープコピーする。
+    const nextGame = structuredClone(game);
+
+    // 再出場可否設定を更新する。
+    nextGame.allowReentry = allowReentry;
+
+    // 更新した試合情報をDBへ保存する。
+    await saveGame(nextGame);
+
+    // 保存後の試合情報を返す。
+    return nextGame;
+}

@@ -1522,3 +1522,37 @@ button:disabled {
     border-color: #cbd5e1;
     color: #94a3b8;
 }
+
+/* ===== 試合設定ダイアログ ===== */
+
+/* 設定画面の表示幅 */
+#game-settings-dialog {
+    width: min(420px, calc(100% - 24px));
+}
+
+/* 設定項目の表示領域 */
+.game-settings-section {
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #f8fafc;
+}
+
+/* チェックボックスと設定項目名を横並びにする */
+.game-settings-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+    /* チェックボックスのサイズを調整する */
+    .game-settings-item input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        flex-shrink: 0;
+        margin: 0;
+    }

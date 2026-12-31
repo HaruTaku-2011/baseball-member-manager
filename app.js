@@ -1930,7 +1930,11 @@ async function openGameMain(gameId) {
         // 前回の選択情報が残らないように初期化する。
         selectedOrderTarget = null;
 
-        // 試合メイン画面の表示内容を生成する。
+        // 試合情報の読み込みが完了したため、
+        // 処理中状態を解除する。
+        isGameBusy = false;
+
+        // メイン画面を表示する。
         renderGameMain();
 
         // 試合メイン画面へ切り替える。

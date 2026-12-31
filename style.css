@@ -926,12 +926,12 @@ button:disabled {
  * 今後実装する選手選択および交代処理で使用する。
  * ============================================================ */
 
-    /* 選手選択中 */
+    /* オーダー設定時の選択中ボタンを赤枠で表示する */
     .game-order-item.is-selected,
     .game-field-player.is-selected,
     .game-bench-item.is-selected {
-        outline: 2px solid var(--color-selected);
-        outline-offset: -2px;
+        outline: 3px solid #dc2626;
+        outline-offset: -3px;
     }
 
 

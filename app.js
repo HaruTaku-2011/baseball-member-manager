@@ -44,8 +44,18 @@ import {
     loadGames,
     loadGame,
     deleteGame,
+    saveGame,
     updateRegisteredPlayers
 } from "./games.js";
+
+import {
+    SELECTION_ORDER,
+    SELECTION_FIELD,
+    SELECTION_BENCH,
+    isSameSelection,
+    canSelectOrderTarget,
+    applyOrderSelection
+} from "./order.js";
 
 /* ============================================================
  * 内部変数
@@ -193,6 +203,16 @@ const gameElements = {
 // 試合未選択時はnullとする。
 let currentGame = null;
 
+/**
+ * 現在選択中のオーダー、守備位置、
+ * またはベンチ選手の情報を保持する。
+ *
+ * type  : 選択対象種別
+ * value : 打順、守備位置、または背番号
+ *
+ * nullの場合は未選択状態とする。
+ */
+let selectedOrderTarget = null;
 
 /* ============================================================
  * 試合メイン画面HTML要素取得
@@ -1907,6 +1927,9 @@ async function openGameMain(gameId) {
         // 現在の操作対象試合として保持する。
         currentGame = game;
 
+        // 前回の選択情報が残らないように初期化する。
+        selectedOrderTarget = null;
+
         // 試合メイン画面の表示内容を生成する。
         renderGameMain();
 
@@ -2086,14 +2109,217 @@ function renderMainOrder() {
 
         button.appendChild(position);
 
-        // 選手配置機能は今後実装するため操作不可とする。
-        button.disabled = true;
+        // オーダーボタンの選択状態と操作可否を設定する。
+        configureOrderSelectionButton(
+            button,
+            SELECTION_ORDER,
+            Number(button.dataset.battingOrder)
+        );
 
         // オーダー表示領域に追加する。
         mainElements.orderList.appendChild(button);
     }
 }
 
+/* ========================================
+   オーダー設定時の選択操作処理
+   ======================================== */
+
+/**
+ * オーダー、守備位置、ベンチ選手の
+ * 選択操作を処理する。
+ *
+ * 最初の選択では選択情報のみ保持し、
+ * 2回目の選択で配置・入れ替えを実施する。
+ *
+ * @param {Object} selection 選択情報
+ */
+async function handleOrderSelection(selection) {
+
+    // 試合情報が存在しない場合、
+    // または保存処理中の場合は操作不可。
+    if (!currentGame || isGameBusy) {
+        return;
+    }
+
+    // 試合開始前のみオーダー設定を許可する。
+    if (currentGame.status !== GAME_PREPARING) {
+        return;
+    }
+
+
+    // ----------------------------------------
+    // 最初の選択操作
+    // ----------------------------------------
+    if (selectedOrderTarget === null) {
+
+        // 選択対象が有効か確認する。
+        if (!canSelectOrderTarget(currentGame, selection)) {
+            return;
+        }
+
+        // 選択情報を保持する。
+        selectedOrderTarget = selection;
+
+        // 選択状態を画面に反映する。
+        renderGameMain();
+
+        // 選択のみのためDB保存は行わない。
+        return;
+    }
+
+
+    // ----------------------------------------
+    // 同一箇所の再選択
+    // ----------------------------------------
+    if (isSameSelection(selectedOrderTarget, selection)) {
+
+        // 選択情報をクリアする。
+        selectedOrderTarget = null;
+
+        // 選択解除状態を画面に反映する。
+        renderGameMain();
+
+        // 選択解除のみのためDB保存は行わない。
+        return;
+    }
+
+
+    // ----------------------------------------
+    // 2回目の選択操作
+    // ----------------------------------------
+
+    // 選択元と選択先の組み合わせを確認する。
+    if (!canSelectOrderTarget(
+        currentGame,
+        selectedOrderTarget,
+        selection
+    )) {
+        return;
+    }
+
+    // 選択元の情報を退避する。
+    const firstSelection = selectedOrderTarget;
+
+    // 選択状態を解除する。
+    selectedOrderTarget = null;
+
+    // 保存処理中の連続操作を禁止する。
+    isGameBusy = true;
+
+    let errorMessage = "";
+
+    try {
+
+        // ボタンを操作不可の状態にする。
+        renderGameMain();
+
+        // オーダーの配置・入れ替えを実施する。
+        // この時点では現在の試合情報は変更されない。
+        const nextGame = applyOrderSelection(
+            currentGame,
+            firstSelection,
+            selection
+        );
+
+        // 変更後の試合情報をDBに保存する。
+        await saveGame(nextGame);
+
+        // 保存成功後に現在の試合情報を更新する。
+        currentGame = nextGame;
+
+    } catch (error) {
+
+        // 保存失敗時は現在の試合情報を維持する。
+        console.error(error);
+
+        // エラー情報を保持する。
+        errorMessage =
+            "オーダーの変更に失敗しました：" + error.message;
+
+    } finally {
+
+        // 保存処理中状態を解除する。
+        isGameBusy = false;
+
+        // 最新の試合情報を画面に反映する。
+        renderGameMain();
+    }
+
+    // 画面更新後にエラーメッセージを表示する。
+    if (errorMessage !== "") {
+
+        showGameMessage(
+            mainElements.message,
+            errorMessage,
+            "error"
+        );
+    }
+}
+
+
+/**
+ * オーダー設定用ボタンの状態と
+ * クリックイベントを設定する。
+ *
+ * @param {HTMLButtonElement} button 対象ボタン
+ * @param {string} type 選択対象種別
+ * @param {number} value 選択対象の識別値
+ */
+function configureOrderSelectionButton(button, type, value) {
+
+    // 選択情報を生成する。
+    const selection = {
+        type: type,
+        value: value
+    };
+
+    // 現在選択中の対象か判定する。
+    const isSelected = isSameSelection(
+        selectedOrderTarget,
+        selection
+    );
+
+    // 選択中の場合は選択表示用クラスを追加する。
+    button.classList.toggle("is-selected", isSelected);
+
+
+    // ----------------------------------------
+    // ボタンの操作可否判定
+    // ----------------------------------------
+
+    // 保存処理中は操作不可とする。
+    if (isGameBusy) {
+
+        button.disabled = true;
+
+    } else if (selectedOrderTarget === null) {
+
+        // 未選択状態の場合は、
+        // 最初の選択対象として有効か判定する。
+        button.disabled = !canSelectOrderTarget(
+            currentGame,
+            selection
+        );
+
+    } else {
+
+        // 選択中の場合は、
+        // 入れ替え先として有効か判定する。
+        button.disabled = !canSelectOrderTarget(
+            currentGame,
+            selectedOrderTarget,
+            selection
+        );
+    }
+
+
+    // ボタン押下イベントを登録する。
+    button.addEventListener("click", () => {
+
+        handleOrderSelection(selection);
+    });
+}
 
 /* ============================================================
  * 守備位置表示処理
@@ -2174,8 +2400,12 @@ function renderMainField() {
 
         button.appendChild(playerName);
 
-        // 守備位置操作機能は今後実装する。
-        button.disabled = true;
+        // 守備位置ボタンの選択状態と操作可否を設定する。
+        configureOrderSelectionButton(
+            button,
+            SELECTION_FIELD,
+            Number(button.dataset.position)
+        );
 
         // 守備位置表示領域へ追加する。
         mainElements.fieldPositions.appendChild(button);
@@ -2281,8 +2511,12 @@ function renderMainBench() {
         button.textContent =
             `${benchPlayer.number} ${getFullName(player)}`;
 
-        // 選手選択機能は今後実装する。
-        button.disabled = true;
+        // ベンチ選手ボタンの選択状態と操作可否を設定する。
+        configureOrderSelectionButton(
+            button,
+            SELECTION_BENCH,
+            Number(button.dataset.number)
+        );
 
         mainElements.benchList.appendChild(button);
     }
@@ -2319,9 +2553,13 @@ function renderGameMain() {
     // ベンチ選手を表示する。
     renderMainBench();
 
-    // 試合前状態の場合のみベンチ登録を許可する。
+    // 試合開始後、または保存処理中は
+    // ベンチ登録操作を禁止する。
     mainElements.benchRegister.disabled =
-        currentGame.status !== GAME_PREPARING;
+        isGameBusy || currentGame.status !== GAME_PREPARING;
+
+    // 保存処理中は試合一覧への移動を禁止する。
+    mainElements.back.disabled = isGameBusy;
 
     // メッセージ表示を初期化する。
     showGameMessage(
@@ -2851,6 +3089,10 @@ async function submitBenchRegister() {
 
     // 保存成功時はダイアログを閉じる。
     benchElements.dialog.close();
+
+    // ベンチ登録内容が変更されたため、
+    // オーダー設定時の選択情報を初期化する。
+    selectedOrderTarget = null;
 
     // 試合メイン画面を最新情報で再表示する。
     renderGameMain();

@@ -79,9 +79,22 @@
                     <h3>対象学年</h3>
 
                     <!--
-            学年別チェックボックスを
-            JavaScriptで生成する。
-        -->
+                    学年別チェックボックスを
+                    JavaScriptで生成する。
+                    -->
+                    <!-- 対象学年の一括選択・解除ボタン -->
+                    <div class="game-bench-grade-actions">
+
+                        <!-- 全学年のチェックボックスを選択する -->
+                        <button type="button" id="game-bench-grade-select-all">
+                            全てチェック
+                        </button>
+
+                        <!-- 全学年のチェックボックスの選択を解除する -->
+                        <button type="button" id="game-bench-grade-clear-all">
+                            全て解除
+                        </button>
+                    </div>
                     <div id="game-bench-grade-filter"
                          class="bench-grade-filter">
                     </div>
@@ -90,8 +103,8 @@
 
 
                 <!-- ========================================
-    参加選手選択領域
-    ======================================== -->
+                    参加選手選択領域
+                 ======================================== -->
                 <div class="section-header">
 
                     <h3>参加選手選択</h3>

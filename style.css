@@ -1264,11 +1264,29 @@ button:disabled {
     }
 }
 
-
 /* スマートフォン縦画面では選手一覧を1列にする。 */
 @media screen and (max-width: 420px) {
 
     .bench-register-list {
         grid-template-columns: 1fr;
     }
+}
+
+/* ========================================
+   ベンチ登録画面：学年一括操作ボタン
+   ======================================== */
+
+/* 一括操作ボタンを横並びで右側に配置する */
+.game-bench-grade-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+/* 一括操作ボタンのサイズを調整する */
+.game-bench-grade-actions button {
+    padding: 6px 12px;
+    font-size: 13px;
+    min-height: 32px;
 }

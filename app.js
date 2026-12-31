@@ -323,6 +323,12 @@ const benchElements = {
     // キャンセルボタン
     cancel:
         document.getElementById("game-bench-register-cancel")
+
+    // 対象学年の一括チェックボタン
+    gradeSelectAll: document.getElementById("game-bench-grade-select-all"),
+
+    // 対象学年の一括チェック解除ボタン
+    gradeClearAll: document.getElementById("game-bench-grade-clear-all"),
 };
 
 /* ============================================================
@@ -1839,6 +1845,16 @@ function registerGameEvents() {
             }
         }
     );
+
+    // 対象学年の全チェックボタン押下イベント
+    benchElements.gradeSelectAll.addEventListener("click", () => {
+        setAllBenchGradeFilters(true);
+    });
+
+    // 対象学年の全チェック解除ボタン押下イベント
+    benchElements.gradeClearAll.addEventListener("click", () => {
+        setAllBenchGradeFilters(false);
+    });
 }
 
 /* ============================================================
@@ -2420,6 +2436,35 @@ function openBenchRegister() {
  * ============================================================ */
 
 /**
+ * 対象学年のチェック状態を一括変更する。
+ *
+ * @param {boolean} checked
+ *     true  : 全学年をチェックする
+ *     false : 全学年のチェックを解除する
+ */
+function setAllBenchGradeFilters(checked) {
+
+    // 保存処理中、または登録画面が閉じている場合は処理しない。
+    if (isGameBusy || !benchElements.dialog.open) {
+        return;
+    }
+
+    // 対象学年のチェックボックスを全て取得する。
+    const checkboxes =
+        benchElements.gradeFilter.querySelectorAll(
+            'input[type="checkbox"]'
+        );
+
+    // 全チェックボックスの状態を変更する。
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = checked;
+    });
+
+    // 変更後の対象学年に従って選手一覧を再表示する。
+    renderBenchRegisterList();
+}
+
+/**
  * 概要   ：ベンチ登録画面の学年別チェックボックスを
  *          生成する。
  *
@@ -2690,6 +2735,10 @@ function renderBenchRegisterList() {
  * 戻り値 ：なし
  */
 function updateBenchRegisterControls() {
+
+    // 保存処理中は学年の一括操作を禁止する。
+    benchElements.gradeSelectAll.disabled = isGameBusy;
+    benchElements.gradeClearAll.disabled = isGameBusy;
 
     // 登録確定およびキャンセルボタン制御
     benchElements.submit.disabled = isGameBusy;

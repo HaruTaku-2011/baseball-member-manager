@@ -2438,9 +2438,12 @@ function openBenchRegister() {
 /**
  * 対象学年のチェック状態を一括変更する。
  *
+ * 全解除時は、選択済み選手が所属する学年を
+ * 解除対象から除外する。
+ *
  * @param {boolean} checked
  *     true  : 全学年をチェックする
- *     false : 全学年のチェックを解除する
+ *     false : 選択済み選手の所属学年以外を解除する
  */
 function setAllBenchGradeFilters(checked) {
 
@@ -2455,8 +2458,32 @@ function setAllBenchGradeFilters(checked) {
             'input[type="checkbox"]'
         );
 
+    // 選択済み選手が所属する学年を格納する。
+    const selectedGrades = new Set();
+
+    // 全解除の場合のみ、解除対象外となる学年を取得する。
+    if (!checked) {
+
+        savedPlayers.forEach(player => {
+
+            // 選択済みの選手か確認する。
+            if (benchSelectedNumbers.has(player.number)) {
+
+                // 選手の現在の学年を解除対象外として登録する。
+                selectedGrades.add(getGradeName(player));
+            }
+        });
+    }
+
     // 全チェックボックスの状態を変更する。
     checkboxes.forEach(checkbox => {
+
+        // 全解除時、選択済み選手が所属する学年は変更しない。
+        if (!checked && selectedGrades.has(checkbox.value)) {
+            return;
+        }
+
+        // チェック状態を変更する。
         checkbox.checked = checked;
     });
 

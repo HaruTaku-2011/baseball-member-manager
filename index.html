@@ -78,45 +78,37 @@
                 <div id="game-pinch-hit-batting-order"
                      class="pinch-hit-batting-order"></div>
 
-                <!-- 交代元選手・代打選手の表示 -->
+                <!-- 代打選手・交代元選手の表示 -->
                 <div class="pinch-hit-player-layout">
-
-                    <!-- 現在出場中の選手情報 -->
-                    <div id="game-pinch-hit-before"
-                         class="pinch-hit-player-card"></div>
-
+                    <!-- 代打選手情報 -->
+                    <div id="game-pinch-hit-after"
+                         class="pinch-hit-player-card pinch-hit-next-player"></div>
                     <!-- 入れ替え方向表示 -->
                     <div class="pinch-hit-arrow"
                          aria-hidden="true">
                         ⇒
                     </div>
-
-                    <!-- 代打選手情報 -->
-                    <div id="game-pinch-hit-after"
-                         class="pinch-hit-player-card pinch-hit-next-player"></div>
-
+                    <!-- 現在出場中の選手情報 -->
+                    <div id="game-pinch-hit-before"
+                         class="pinch-hit-player-card"></div>
                 </div>
 
                 <!-- 処理結果メッセージ -->
                 <div id="game-pinch-hit-status"
                      class="status-message"
                      role="status"></div>
-
                 <!-- 代打操作ボタン -->
                 <div class="button-area">
-
                     <!-- 新規代打のキャンセル、または予約取消 -->
                     <button type="button"
                             id="game-pinch-hit-cancel">
                         キャンセル
                     </button>
-
                     <!-- 代打選手を予約する -->
                     <button type="button"
                             id="game-pinch-hit-reserve">
                         予約
                     </button>
-
                     <!-- 代打選手を正式に確定する -->
                     <button type="button"
                             id="game-pinch-hit-confirm"
@@ -130,56 +122,44 @@
             <dialog id="game-substitution-dialog"
                     class="game-dialog"
                     aria-labelledby="game-substitution-dialog-title">
-
                 <!-- ダイアログ見出し -->
                 <div class="game-dialog-header">
-
                     <h2 id="game-substitution-dialog-title">
                         交代内容
                     </h2>
-
                     <!-- 仮交代を維持したまま画面を閉じる -->
                     <button type="button"
                             id="game-substitution-dialog-close"
                             aria-label="閉じる">
                         ×
                     </button>
-
                 </div>
-
                 <!-- 審判申告用の交代内容表示領域 -->
                 <div id="game-substitution-list"
                      class="substitution-change-list"></div>
-
                 <!-- 処理結果メッセージ表示領域 -->
                 <div id="game-substitution-status"
                      class="status-message"
                      role="status"></div>
-
                 <!-- 交代操作ボタン -->
                 <div class="button-area">
-
                     <!-- 仮交代内容を全て取り消す -->
                     <button type="button"
                             id="game-substitution-cancel">
                         キャンセル
                     </button>
-
                     <!-- 仮交代内容を正式に確定する -->
                     <button type="button"
                             id="game-substitution-confirm">
                         確定
                     </button>
-
                 </div>
-
             </dialog>
 
             <!-- ===== 交代履歴ダイアログ ===== -->
             <dialog id="game-history-dialog"
                     class="game-dialog"
                     aria-labelledby="game-history-dialog-title">
-
                 <!-- ダイアログ見出し -->
                 <h2 id="game-history-dialog-title">
                     交代履歴

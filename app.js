@@ -64,6 +64,16 @@ import {
     applyOrderSelection
 } from "./order.js";
 
+import {
+    hasSubstitutionDifference,
+    isBenchPlayerAvailable,
+    canSelectSubstitutionTarget,
+    applySubstitutionSelection,
+    getSubstitutionChanges,
+    confirmSubstitution,
+    cancelSubstitution
+} from "./substitution.js";
+
 /* ============================================================
  * 内部変数
  * ============================================================ */
@@ -334,11 +344,49 @@ const mainElements = {
 // 選手の選択状態を維持するために使用する。
 let benchSelectedNumbers = new Set();
 
+/* ===== 交代確認・交代履歴画面要素 ===== */
+const substitutionElements = {
+
+    // 交代確認ダイアログ
+    dialog:
+        document.getElementById("game-substitution-dialog"),
+
+    // 交代内容表示領域
+    list:
+        document.getElementById("game-substitution-list"),
+
+    // 処理結果メッセージ
+    status:
+        document.getElementById("game-substitution-status"),
+
+    // ダイアログを閉じるボタン
+    close:
+        document.getElementById("game-substitution-dialog-close"),
+
+    // 交代確定ボタン
+    confirm:
+        document.getElementById("game-substitution-confirm"),
+
+    // 交代キャンセルボタン
+    cancel:
+        document.getElementById("game-substitution-cancel"),
+
+    // 交代履歴ダイアログ
+    historyDialog:
+        document.getElementById("game-history-dialog"),
+
+    // 交代履歴表示領域
+    historyList:
+        document.getElementById("game-history-list"),
+
+    // 交代履歴を閉じるボタン
+    historyClose:
+        document.getElementById("game-history-close")
+};
 
 /* ============================================================
  * ベンチ登録画面HTML要素取得
  * ============================================================ */
-
 const benchElements = {
 
     // ベンチ登録ダイアログ
@@ -2057,6 +2105,68 @@ async function closePlayerMasterScreen() {
  */
 function registerGameEvents() {
 
+    /* ===== 選手交代関連イベント ===== */
+
+    // 交代ボタン押下イベント
+    mainElements.substitution.addEventListener(
+        "click",
+        openSubstitutionDialog
+    );
+
+
+    // 交代確認画面の閉じるボタン
+    substitutionElements.close.addEventListener(
+        "click",
+        closeSubstitutionDialog
+    );
+
+
+    // 交代確定ボタン
+    substitutionElements.confirm.addEventListener(
+        "click",
+        () => {
+
+            finishSubstitutionEditing(true);
+        }
+    );
+
+    // 交代キャンセルボタン
+    substitutionElements.cancel.addEventListener(
+        "click",
+        () => {
+
+            finishSubstitutionEditing(false);
+        }
+    );
+
+    // Escキーによるダイアログ終了制御
+    substitutionElements.dialog.addEventListener(
+        "cancel",
+        event => {
+
+            // 保存処理中は閉じる操作を禁止する。
+            if (isGameBusy) {
+
+                event.preventDefault();
+            }
+        }
+    );
+
+    // 交代履歴ボタン
+    mainElements.history.addEventListener(
+        "click",
+        openSubstitutionHistory
+    );
+
+    // 交代履歴画面の閉じるボタン
+    substitutionElements.historyClose.addEventListener(
+        "click",
+        () => {
+
+            substitutionElements.historyDialog.close();
+        }
+    );
+
     // 試合新規作成ボタン
     gameElements.newGame.addEventListener(
         "click",
@@ -2439,6 +2549,49 @@ function renderMainOrder() {
    ======================================== */
 
 /**
+ * 試合状態に応じて選択操作の可否を判定する。
+ *
+ * @param {Object} game 試合情報
+ * @param {Object} first 選択元
+ * @param {Object|null} second 選択先
+ * @returns {boolean} 操作可能な場合はtrue
+ */
+function canSelectGameTarget(
+    game,
+    first,
+    second = null
+) {
+
+    // 試合情報が存在しない場合は操作不可。
+    if (!game) {
+        return false;
+    }
+
+    // 試合開始前の場合はオーダー設定判定を行う。
+    if (game.status === GAME_PREPARING) {
+
+        return canSelectOrderTarget(
+            game,
+            first,
+            second
+        );
+    }
+
+    // 試合中の場合は選手交代判定を行う。
+    if (game.status === GAME_PLAYING) {
+
+        return canSelectSubstitutionTarget(
+            game,
+            first,
+            second
+        );
+    }
+
+    // 試合終了後などは操作不可とする。
+    return false;
+}
+
+/**
  * オーダー、守備位置、ベンチ選手の
  * 選択操作を処理する。
  *
@@ -2455,19 +2608,20 @@ async function handleOrderSelection(selection) {
         return;
     }
 
-    // 試合開始前のみオーダー設定を許可する。
-    if (currentGame.status !== GAME_PREPARING) {
+    // 試合前・試合中のみ選択操作を許可する。
+    if (currentGame.status !== GAME_PREPARING &&
+        currentGame.status !== GAME_PLAYING) {
+
         return;
     }
-
 
     // ----------------------------------------
     // 最初の選択操作
     // ----------------------------------------
     if (selectedOrderTarget === null) {
 
-        // 選択対象が有効か確認する。
-        if (!canSelectOrderTarget(currentGame, selection)) {
+        // 試合状態に応じて選択対象が有効か確認する。
+        if (!canSelectGameTarget(currentGame, selection)) {
             return;
         }
 
@@ -2503,7 +2657,7 @@ async function handleOrderSelection(selection) {
     // ----------------------------------------
 
     // 選択元と選択先の組み合わせを確認する。
-    if (!canSelectOrderTarget(
+    if (!canSelectGameTarget(
         currentGame,
         selectedOrderTarget,
         selection
@@ -2527,13 +2681,31 @@ async function handleOrderSelection(selection) {
         // ボタンを操作不可の状態にする。
         renderGameMain();
 
-        // オーダーの配置・入れ替えを実施する。
-        // この時点では現在の試合情報は変更されない。
-        const nextGame = applyOrderSelection(
-            currentGame,
-            firstSelection,
-            selection
-        );
+        // 変更後の試合情報を格納する変数
+        let nextGame;
+
+        // ----------------------------------------
+        // 試合状態による処理の振り分け
+        // ----------------------------------------
+
+        if (currentGame.status === GAME_PREPARING) {
+
+            // 試合開始前はオーダー設定処理を実施する。
+            nextGame = applyOrderSelection(
+                currentGame,
+                firstSelection,
+                selection
+            );
+
+        } else {
+
+            // 試合中は選手の仮交代処理を実施する。
+            nextGame = applySubstitutionSelection(
+                currentGame,
+                firstSelection,
+                selection
+            );
+        }
 
         // 変更後の試合情報をDBに保存する。
         await saveGame(nextGame);
@@ -2570,6 +2742,94 @@ async function handleOrderSelection(selection) {
     }
 }
 
+/**
+ * 指定された表示対象について、
+ * 直前確定状態との差分が存在するか判定する。
+ *
+ * @param {Object} selection 選択情報
+ * @returns {boolean} 差分がある場合はtrue
+ */
+function isGameTargetChanged(selection) {
+
+    // 試合中以外は差分表示を行わない。
+    if (!currentGame ||
+        currentGame.status !== GAME_PLAYING) {
+
+        return false;
+    }
+
+    // 交代編集中以外は差分表示を行わない。
+    if (!currentGame.isEditingSubstitution) {
+        return false;
+    }
+
+    const confirmed = currentGame.confirmedOrder;
+    const temporary = currentGame.temporaryOrder;
+
+
+    switch (selection.type) {
+
+        // ----------------------------------------
+        // オーダーの差分確認
+        // ----------------------------------------
+        case SELECTION_ORDER: {
+
+            // 打順を配列インデックスに変換する。
+            const index = selection.value - 1;
+
+            // 背番号または守備位置が異なれば差分あり。
+            return confirmed[index].number !==
+                temporary[index].number ||
+
+                confirmed[index].position !==
+                temporary[index].position;
+        }
+
+
+        // ----------------------------------------
+        // 守備位置の差分確認
+        // ----------------------------------------
+        case SELECTION_FIELD: {
+
+            // 確定済み守備位置の選手を取得する。
+            const before = confirmed.find(
+                item => item.position === selection.value
+            );
+
+            // 仮交代後の守備位置の選手を取得する。
+            const after = temporary.find(
+                item => item.position === selection.value
+            );
+
+            // 配置されている選手が異なれば差分あり。
+            return before?.number !== after?.number;
+        }
+
+
+        // ----------------------------------------
+        // ベンチ選手の差分確認
+        // ----------------------------------------
+        case SELECTION_BENCH: {
+
+            // 確定済みオーダーに存在していた選手か確認。
+            const wasActive = confirmed.some(
+                item => item.number === selection.value
+            );
+
+            // 現在の仮オーダーに存在するか確認。
+            const isActive = temporary.some(
+                item => item.number === selection.value
+            );
+
+            // 仮交代によってベンチに移動した場合は
+            // 差分ありとする。
+            return wasActive && !isActive;
+        }
+
+        default:
+            return false;
+    }
+}
 
 /**
  * オーダー設定用ボタンの状態と
@@ -2596,6 +2856,11 @@ function configureOrderSelectionButton(button, type, value) {
     // 選択中の場合は選択表示用クラスを追加する。
     button.classList.toggle("is-selected", isSelected);
 
+    // 直前確定状態との差分を確認する。
+    const isChanged = isGameTargetChanged(selection);
+
+    // 差分がある場合は強調表示用クラスを追加する。
+    button.classList.toggle("is-changed", isChanged);
 
     // ----------------------------------------
     // ボタンの操作可否判定
@@ -2610,7 +2875,7 @@ function configureOrderSelectionButton(button, type, value) {
 
         // 未選択状態の場合は、
         // 最初の選択対象として有効か判定する。
-        button.disabled = !canSelectOrderTarget(
+        button.disabled = !canSelectGameTarget(
             currentGame,
             selection
         );
@@ -2619,7 +2884,7 @@ function configureOrderSelectionButton(button, type, value) {
 
         // 選択中の場合は、
         // 入れ替え先として有効か判定する。
-        button.disabled = !canSelectOrderTarget(
+        button.disabled = !canSelectGameTarget(
             currentGame,
             selectedOrderTarget,
             selection
@@ -2831,6 +3096,24 @@ function renderMainBench() {
             Number(button.dataset.number)
         );
 
+        // 試合中または試合終了後は、
+        // ベンチ選手の出場済み状態を表示する。
+        if (currentGame.status !== GAME_PREPARING) {
+
+            const registeredPlayer =
+                currentGame.registeredPlayers.find(
+                    item =>
+                        item.number === Number(button.dataset.number)
+                );
+
+            // 一度でも出場確定している場合は
+            // 出場済みと表示する。
+            if (registeredPlayer?.hasPlayed) {
+
+                button.append("（出場済）");
+            }
+        }
+
         mainElements.benchList.appendChild(button);
     }
 }
@@ -2927,6 +3210,327 @@ async function executeGameStateChange(
     }
 }
 
+/* ===== 交代確認ダイアログ処理 ===== */
+
+/**
+ * 交代確認ダイアログの操作ボタンを制御する。
+ */
+function updateSubstitutionDialogControls() {
+
+    // DB保存処理中は全操作を禁止する。
+    substitutionElements.confirm.disabled = isGameBusy;
+    substitutionElements.cancel.disabled = isGameBusy;
+    substitutionElements.close.disabled = isGameBusy;
+}
+
+
+/**
+ * 現在の仮交代内容を表示する。
+ */
+function openSubstitutionDialog() {
+
+    // 試合中かつ交代編集中のみ表示可能とする。
+    if (!currentGame ||
+        isGameBusy ||
+        currentGame.status !== GAME_PLAYING ||
+        !currentGame.isEditingSubstitution ||
+        substitutionElements.dialog.open) {
+
+        return;
+    }
+
+    // 直前確定状態との差分を取得する。
+    const changes = getSubstitutionChanges(currentGame);
+
+    // 前回の表示内容をクリアする。
+    substitutionElements.list.replaceChildren();
+
+    // 前回のメッセージをクリアする。
+    showGameMessage(
+        substitutionElements.status,
+        ""
+    );
+
+
+    // ----------------------------------------
+    // 交代内容表示
+    // ----------------------------------------
+    if (changes.length === 0) {
+
+        // 差分が存在しない場合
+        const item = document.createElement("div");
+
+        item.className = "substitution-empty";
+        item.textContent = "変更内容はありません。";
+
+        substitutionElements.list.appendChild(item);
+
+    } else {
+
+        // 審判申告用の交代内容を1件ずつ表示する。
+        changes.forEach(change => {
+
+            const item = document.createElement("div");
+
+            item.className = "substitution-change-item";
+            item.textContent = change;
+
+            substitutionElements.list.appendChild(item);
+        });
+    }
+
+    // ダイアログのボタン状態を更新する。
+    updateSubstitutionDialogControls();
+
+    // ダイアログを表示する。
+    substitutionElements.dialog.showModal();
+}
+
+
+/**
+ * 交代確認ダイアログを閉じる。
+ *
+ * 仮交代内容は変更せず、そのまま維持する。
+ */
+function closeSubstitutionDialog() {
+
+    // 保存処理中は閉じる操作を禁止する。
+    if (isGameBusy) {
+        return;
+    }
+
+    substitutionElements.dialog.close();
+}
+
+
+/**
+ * 仮交代内容の確定またはキャンセルを行う。
+ *
+ * @param {boolean} shouldConfirm
+ *     true  : 交代確定
+ *     false : 交代キャンセル
+ */
+async function finishSubstitutionEditing(shouldConfirm) {
+
+    // 操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        currentGame.status !== GAME_PLAYING ||
+        !currentGame.isEditingSubstitution ||
+        !substitutionElements.dialog.open) {
+
+        return;
+    }
+
+    // 交代確定前の差分有無を取得する。
+    const hasDifference =
+        hasSubstitutionDifference(currentGame);
+
+    // 保存処理中状態に移行する。
+    isGameBusy = true;
+
+    let success = false;
+
+    // ダイアログ内の操作ボタンを無効化する。
+    updateSubstitutionDialogControls();
+
+    // メッセージをクリアする。
+    showGameMessage(
+        substitutionElements.status,
+        ""
+    );
+
+    try {
+
+        let nextGame;
+
+        if (shouldConfirm) {
+
+            // 仮交代内容を正式に確定する。
+            nextGame = confirmSubstitution(currentGame);
+
+        } else {
+
+            // 直前の確定済みオーダーへ戻す。
+            nextGame = cancelSubstitution(currentGame);
+        }
+
+        // 変更後の試合情報をDBに保存する。
+        await saveGame(nextGame);
+
+        // 保存成功後に現在の試合情報を更新する。
+        currentGame = nextGame;
+
+        // 選択中の選手情報を初期化する。
+        selectedOrderTarget = null;
+
+        // ダイアログを閉じる。
+        substitutionElements.dialog.close();
+
+        success = true;
+
+    } catch (error) {
+
+        console.error(error);
+
+        // 保存失敗時は仮交代内容を維持し、
+        // ダイアログ内にエラーを表示する。
+        showGameMessage(
+            substitutionElements.status,
+            `処理に失敗しました：${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        // 保存処理中状態を解除する。
+        isGameBusy = false;
+
+        // ダイアログの操作ボタンを更新する。
+        updateSubstitutionDialogControls();
+
+        // メイン画面を更新する。
+        renderGameMain();
+    }
+
+
+    // ----------------------------------------
+    // 正常終了メッセージ
+    // ----------------------------------------
+    if (success) {
+
+        let message;
+
+        if (shouldConfirm) {
+
+            // 差分がない場合は履歴を追加していないことを表示。
+            message = hasDifference
+                ? "選手交代を確定しました。"
+                : "変更内容はありませんでした。";
+
+        } else {
+
+            message = "選手交代を取り消しました。";
+        }
+
+        showGameMessage(
+            mainElements.message,
+            message,
+            "success"
+        );
+    }
+}
+
+/* ===== 交代履歴表示処理 ===== */
+
+/**
+ * 確定済みの交代履歴を表示する。
+ *
+ * 最新の交代履歴から順番に表示する。
+ */
+function openSubstitutionHistory() {
+
+    // 操作可能状態を確認する。
+    if (!currentGame ||
+        isGameBusy ||
+        currentGame.status === GAME_PREPARING ||
+        currentGame.isEditingSubstitution ||
+        selectedOrderTarget !== null ||
+        substitutionElements.historyDialog.open) {
+
+        return;
+    }
+
+    // 前回の表示内容をクリアする。
+    substitutionElements.historyList.replaceChildren();
+
+    // 元の履歴配列を変更しないようにコピーし、
+    // 最新の交代履歴から順番に取得する。
+    const history = [
+        ...currentGame.substitutionHistory
+    ].reverse();
+
+
+    // ----------------------------------------
+    // 履歴未登録時の表示
+    // ----------------------------------------
+    if (history.length === 0) {
+
+        const item = document.createElement("div");
+
+        item.className = "substitution-empty";
+        item.textContent = "交代履歴はありません。";
+
+        substitutionElements.historyList.appendChild(item);
+    }
+
+
+    // ----------------------------------------
+    // 交代履歴の表示
+    // ----------------------------------------
+    history.forEach(record => {
+
+        // 1回分の交代履歴表示領域
+        const container = document.createElement("div");
+
+        container.className = "substitution-history-item";
+
+
+        // 交代回数・確定時刻表示領域
+        const heading = document.createElement("div");
+
+        heading.className = "substitution-history-heading";
+
+
+        // 交代回数を表示する。
+        const title = document.createElement("span");
+
+        title.textContent =
+            `第${record.sequence}回交代`;
+
+
+        // 交代確定時刻を表示する。
+        const time = document.createElement("span");
+
+        time.className = "substitution-history-time";
+
+        // 保存された日時を端末の現地時刻に変換する。
+        time.textContent =
+            new Date(record.confirmedAt).toLocaleTimeString(
+                "ja-JP",
+                {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }
+            );
+
+        heading.appendChild(title);
+        heading.appendChild(time);
+
+        container.appendChild(heading);
+
+
+        // その回の交代内容を1件ずつ表示する。
+        record.changes.forEach(change => {
+
+            const item = document.createElement("div");
+
+            item.className = "substitution-history-change";
+            item.textContent = change;
+
+            container.appendChild(item);
+        });
+
+        // 履歴一覧に追加する。
+        substitutionElements.historyList.appendChild(
+            container
+        );
+    });
+
+    // 交代履歴ダイアログを表示する。
+    substitutionElements.historyDialog.showModal();
+}
+
 /**
  * 試合状態に応じてメイン画面の
  * 各操作ボタンの有効・無効を設定する。
@@ -2999,6 +3603,31 @@ function updateGameMainControls() {
     // ----------------------------------------
     mainElements.back.disabled =
         isGameBusy;
+
+    // ----------------------------------------
+    // 交代ボタン
+    // ----------------------------------------
+
+    // 仮交代が発生している場合のみ操作可能。
+    mainElements.substitution.disabled =
+        isGameBusy || !isPlaying || !isEditing;
+
+    // 交代編集中マークの表示を制御する。
+    mainElements.substitutionMark.hidden =
+        !isPlaying || !isEditing;
+
+    // ----------------------------------------
+    // 交代履歴ボタン
+    // ----------------------------------------
+
+    // 試合前、交代編集中、選択中、
+    // または履歴未登録の場合は操作不可。
+    mainElements.history.disabled =
+        isGameBusy ||
+        isPreparing ||
+        hasSelection ||
+        isEditing ||
+        currentGame.substitutionHistory.length === 0;
 }
 
 /* ============================================================

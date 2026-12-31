@@ -363,19 +363,19 @@ button:disabled {
     }
 
 
-    /* 氏名・簡略名・対戦相手名を左寄せとする。 */
-    .player-table td:nth-child(2),
-    .player-table td:nth-child(3),
-    .game-table td:nth-child(2) {
-        text-align: left;
-    }
+/* 氏名・簡略名・対戦相手名を左寄せとする。 */
+.player-table td:nth-child(2),
+.player-table td:nth-child(3),
+.game-table td:nth-child(2) {
+    text-align: left;
+}
 
-    /* 選手一覧内の操作ボタン */
-    :is(.player-table, .game-table) button {
-        min-height: 40px;
-        padding: 6px 12px;
-        margin: 2px;
-    }
+/* 選手一覧内の操作ボタン */
+:is(.player-table, .game-table) button {
+    min-height: 40px;
+    padding: 6px 12px;
+    margin: 2px;
+}
 
 
 /* ============================================================
@@ -935,13 +935,17 @@ button:disabled {
     }
 
 
-    /* 交代前後で変更が発生した選手 */
+    /* ===== 仮交代による変更箇所の強調表示 ===== */
+
+    /* 確定済みオーダーとの差分を黄色で表示する */
     .game-order-item.is-changed,
     .game-field-player.is-changed,
     .game-bench-item.is-changed {
-        background-color: var(--color-changed);
+        background-color: #fef3c7;
+        border-color: #d97706;
+        color: #78350f;
+        opacity: 1;
     }
-
 
 /* 選手未配置状態 */
 .game-order-item.is-empty,
@@ -949,7 +953,6 @@ button:disabled {
     background-color: var(--color-disabled);
     color: #64748b;
 }
-
 
 /* ============================================================
  * 選手交代関連操作領域
@@ -962,19 +965,16 @@ button:disabled {
     padding-top: 8px;
 }
 
-
 /* 交代ボタン */
 #game-substitution {
     position: relative;
     min-width: 110px;
 }
 
-
 /* 交代履歴ボタン */
 #game-substitution-history {
     min-width: 110px;
 }
-
 
 /* 交代編集中マーク */
 .editing-mark {
@@ -987,7 +987,6 @@ button:disabled {
     border-radius: 4px;
     font-size: 11px;
 }
-
 
 /* ============================================================
  * 小型画面向けレイアウト
@@ -1020,7 +1019,6 @@ button:disabled {
         min-height: 34px;
     }
 }
-
 
 /* ============================================================
  * 縦方向が狭い横画面向け設定
@@ -1284,12 +1282,12 @@ button:disabled {
     margin-bottom: 8px;
 }
 
-/* 一括操作ボタンのサイズを調整する */
-.game-bench-grade-actions button {
-    padding: 6px 12px;
-    font-size: 13px;
-    min-height: 32px;
-}
+    /* 一括操作ボタンのサイズを調整する */
+    .game-bench-grade-actions button {
+        padding: 6px 12px;
+        font-size: 13px;
+        min-height: 32px;
+    }
 
 /* ========================================
    選手マスタ共有機能
@@ -1303,4 +1301,95 @@ button:disabled {
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
+}
+
+/* ===== 交代確認・交代履歴ダイアログ ===== */
+
+/* 見出しと閉じるボタンを横並びにする */
+.game-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+    /* 交代確認画面の見出し */
+    .game-dialog-header h2 {
+        margin: 0;
+    }
+
+/* 閉じるボタン */
+#game-substitution-dialog-close {
+    font-size: 22px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 4px 8px;
+}
+
+/* 交代内容一覧 */
+.substitution-change-list {
+    display: grid;
+    gap: 8px;
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+/* 交代内容1件分の表示 */
+.substitution-change-item {
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+/* 履歴一覧 */
+.substitution-history-list {
+    display: grid;
+    gap: 12px;
+    max-height: 60vh;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+/* 1回分の交代履歴 */
+.substitution-history-item {
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #ffffff;
+}
+
+/* 履歴の交代回数と時刻の表示 */
+.substitution-history-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: bold;
+}
+
+/* 履歴の交代確定時刻 */
+.substitution-history-time {
+    font-size: 13px;
+    font-weight: normal;
+    color: #6b7280;
+}
+
+/* 履歴内の交代内容 */
+.substitution-history-change {
+    padding: 4px 0;
+    font-size: 16px;
+}
+
+/* 変更内容・履歴が存在しない場合の表示 */
+.substitution-empty {
+    padding: 16px;
+    text-align: center;
+    color: #6b7280;
 }

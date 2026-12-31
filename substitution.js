@@ -1,0 +1,678 @@
+/* ========================================
+   野球メンバー交代管理
+   試合中の選手交代処理
+   ======================================== */
+
+import {
+    GAME_PLAYING,
+    POSITION_LIST,
+    POSITION_NAMES
+} from "./constants.js";
+
+import {
+    SELECTION_FIELD,
+    SELECTION_BENCH,
+    isSameSelection
+} from "./order.js";
+
+
+/* ========================================
+   共通処理
+   ======================================== */
+
+/**
+ * 指定した守備位置の選手に対応する
+ * オーダーの配列インデックスを取得する。
+ *
+ * @param {Array} order オーダー情報
+ * @param {number} position 守備位置
+ * @returns {number} 配列インデックス
+ *                   該当なしの場合は-1
+ */
+function getPositionOrderIndex(order, position) {
+
+    return order.findIndex(
+        item => item.position === position &&
+            item.number !== null
+    );
+}
+
+
+/**
+ * 確定済みオーダーと仮交代後のオーダーに
+ * 差分が存在するか判定する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {boolean} 差分がある場合はtrue
+ */
+export function hasSubstitutionDifference(game) {
+
+    const confirmed = game.confirmedOrder;
+    const temporary = game.temporaryOrder;
+
+    // 配列の件数が異なる場合は差分あり。
+    if (confirmed.length !== temporary.length) {
+        return true;
+    }
+
+    // 同じ打順の背番号と守備位置を比較する。
+    return confirmed.some((item, index) => {
+
+        return item.number !== temporary[index].number ||
+            item.position !== temporary[index].position;
+    });
+}
+
+
+/* ========================================
+   再出場可否判定
+   ======================================== */
+
+/**
+ * 指定したベンチ選手が選手交代の
+ * 対象として使用可能か判定する。
+ *
+ * @param {Object} game 試合情報
+ * @param {number} number 背番号
+ * @returns {boolean} 交代可能な場合はtrue
+ */
+export function isBenchPlayerAvailable(game, number) {
+
+    // 試合中のみ操作可能とする。
+    if (!game || game.status !== GAME_PLAYING) {
+        return false;
+    }
+
+    // ベンチ登録済みの選手情報を取得する。
+    const player = game.registeredPlayers.find(
+        item => item.number === number
+    );
+
+    // ベンチ未登録の場合は操作不可。
+    if (!player) {
+        return false;
+    }
+
+    // 現在の仮オーダーに配置されているか確認する。
+    const isInTemporaryOrder =
+        game.temporaryOrder.some(
+            item => item.number === number
+        );
+
+    // 現在出場中の選手はベンチ選手として操作不可。
+    if (isInTemporaryOrder) {
+        return false;
+    }
+
+    // 代打予約済みの選手か確認する。
+    const isReserved =
+        game.pinchHitReservations.some(
+            item => item.number === number
+        );
+
+    // 代打予約中の選手は他の交代に使用できない。
+    if (isReserved) {
+        return false;
+    }
+
+    // 再出場可能設定の場合は操作可能。
+    if (game.allowReentry) {
+        return true;
+    }
+
+    // 未出場選手の場合は操作可能。
+    if (!player.hasPlayed) {
+        return true;
+    }
+
+    // 直前の確定済みオーダーに存在するか確認する。
+    //
+    // 仮交代によって一時的にベンチへ移動した
+    // 選手については、交代確定前の操作なので
+    // 再配置を許可する。
+    const isInConfirmedOrder =
+        game.confirmedOrder.some(
+            item => item.number === number
+        );
+
+    return isInConfirmedOrder;
+}
+
+
+/* ========================================
+   選択対象判定
+   ======================================== */
+
+/**
+ * 試合中の選択対象が有効か判定する。
+ *
+ * @param {Object} game 試合情報
+ * @param {Object} selection 選択情報
+ * @returns {boolean} 有効な場合はtrue
+ */
+function isValidSubstitutionSelection(
+    game,
+    selection
+) {
+
+    if (!selection ||
+        !Number.isSafeInteger(selection.value)) {
+
+        return false;
+    }
+
+    switch (selection.type) {
+
+        // ----------------------------------------
+        // 守備位置の選択
+        // ----------------------------------------
+        case SELECTION_FIELD:
+
+            // 守備位置が有効であることを確認する。
+            if (!POSITION_LIST.includes(selection.value)) {
+                return false;
+            }
+
+            // 選手が配置されていることを確認する。
+            return getPositionOrderIndex(
+                game.temporaryOrder,
+                selection.value
+            ) !== -1;
+
+
+        // ----------------------------------------
+        // ベンチ選手の選択
+        // ----------------------------------------
+        case SELECTION_BENCH:
+
+            return isBenchPlayerAvailable(
+                game,
+                selection.value
+            );
+
+
+        // オーダーからの操作は代打処理で実装する。
+        default:
+            return false;
+    }
+}
+
+
+/**
+ * 試合中の選手交代操作が可能か判定する。
+ *
+ * 選択先がnullの場合は最初の選択操作として
+ * 有効かどうかを判定する。
+ *
+ * @param {Object} game 試合情報
+ * @param {Object} first 選択元
+ * @param {Object|null} second 選択先
+ * @returns {boolean} 操作可能な場合はtrue
+ */
+export function canSelectSubstitutionTarget(
+    game,
+    first,
+    second = null
+) {
+
+    // 試合中のみ操作を許可する。
+    if (!game || game.status !== GAME_PLAYING) {
+        return false;
+    }
+
+    // 選択元の有効性を確認する。
+    if (!isValidSubstitutionSelection(game, first)) {
+        return false;
+    }
+
+    // 最初の選択操作の場合はここで終了する。
+    if (second === null) {
+        return true;
+    }
+
+    // 選択先の有効性を確認する。
+    if (!isValidSubstitutionSelection(game, second)) {
+        return false;
+    }
+
+    // 同じ対象の再選択は選択解除として許可する。
+    if (isSameSelection(first, second)) {
+        return true;
+    }
+
+
+    // ----------------------------------------
+    // 守備位置同士の入れ替え
+    // ----------------------------------------
+    if (first.type === SELECTION_FIELD &&
+        second.type === SELECTION_FIELD) {
+
+        return true;
+    }
+
+
+    // ----------------------------------------
+    // 守備位置とベンチ選手の入れ替え
+    // ----------------------------------------
+    if (
+        (first.type === SELECTION_FIELD &&
+            second.type === SELECTION_BENCH) ||
+
+        (first.type === SELECTION_BENCH &&
+            second.type === SELECTION_FIELD)
+    ) {
+
+        // 選択順序に関係なくベンチ選手と
+        // 守備位置をそれぞれ取得する。
+        const bench =
+            first.type === SELECTION_BENCH
+                ? first
+                : second;
+
+        const field =
+            first.type === SELECTION_FIELD
+                ? first
+                : second;
+
+        // 確定済みオーダー上の元の打順を取得する。
+        const confirmedIndex =
+            game.confirmedOrder.findIndex(
+                item => item.number === bench.value
+            );
+
+        // 交代対象となる守備位置の打順を取得する。
+        const targetIndex = getPositionOrderIndex(
+            game.temporaryOrder,
+            field.value
+        );
+
+        // 仮交代によって一時的にベンチへ
+        // 移動した選手を戻す場合は、
+        // 元の打順への復帰のみ許可する。
+        //
+        // 試合中に選手の打順が変わることを防止する。
+        if (confirmedIndex !== -1) {
+
+            return confirmedIndex === targetIndex;
+        }
+
+        // ベンチから新たに入る交代は可能。
+        return true;
+    }
+
+    // 上記以外の組み合わせは操作不可。
+    return false;
+}
+
+
+/* ========================================
+   仮交代処理
+   ======================================== */
+
+/**
+ * 試合中の守備位置変更または選手交代を行う。
+ *
+ * この処理では仮オーダーのみを変更する。
+ * 確定済みオーダー、出場済みフラグ、
+ * 交代履歴は変更しない。
+ *
+ * @param {Object} game 試合情報
+ * @param {Object} first 選択元
+ * @param {Object} second 選択先
+ * @returns {Object} 変更後の試合情報
+ */
+export function applySubstitutionSelection(
+    game,
+    first,
+    second
+) {
+
+    // 選択情報の組み合わせを確認する。
+    if (!second ||
+        !canSelectSubstitutionTarget(game, first, second) ||
+        isSameSelection(first, second)) {
+
+        throw new Error("選手交代ができません。");
+    }
+
+    // 元の試合情報を直接変更しないようにコピーする。
+    const nextGame = structuredClone(game);
+
+    // 仮オーダー情報を取得する。
+    const order = nextGame.temporaryOrder;
+
+
+    // ----------------------------------------
+    // 守備位置同士の入れ替え
+    // ----------------------------------------
+    if (first.type === SELECTION_FIELD &&
+        second.type === SELECTION_FIELD) {
+
+        // 選択元の打順を取得する。
+        const firstIndex = getPositionOrderIndex(
+            order,
+            first.value
+        );
+
+        // 選択先の打順を取得する。
+        const secondIndex = getPositionOrderIndex(
+            order,
+            second.value
+        );
+
+        // 守備位置のみ入れ替える。
+        // 選手の背番号と打順は変更しない。
+        order[firstIndex].position = second.value;
+        order[secondIndex].position = first.value;
+
+    } else {
+
+        // ----------------------------------------
+        // 守備位置とベンチ選手の入れ替え
+        // ----------------------------------------
+
+        const bench =
+            first.type === SELECTION_BENCH
+                ? first
+                : second;
+
+        const field =
+            first.type === SELECTION_FIELD
+                ? first
+                : second;
+
+        // 交代対象となる選手の打順を取得する。
+        const index = getPositionOrderIndex(
+            order,
+            field.value
+        );
+
+        // 背番号のみ変更する。
+        // 元の選手の打順、守備位置を引き継ぐ。
+        order[index].number = bench.value;
+    }
+
+
+    // 交代編集中状態に変更する。
+    //
+    // 操作の結果、確定済みオーダーと同じ状態に
+    // 戻った場合でも、確定またはキャンセルが
+    // 行われるまでは編集中状態を維持する。
+    nextGame.isEditingSubstitution = true;
+
+    // 変更後の試合情報を返す。
+    // DBへの保存は呼び出し元で実施する。
+    return nextGame;
+}
+
+/* ========================================
+   交代内容生成処理
+   ======================================== */
+
+/**
+ * 確定済みオーダーと仮オーダーを比較し、
+ * 審判申告用の交代内容を生成する。
+ *
+ * 操作途中の履歴ではなく、
+ * 最終的な変更内容のみを生成する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Array<string>} 交代内容一覧
+ */
+export function getSubstitutionChanges(game) {
+
+    const confirmed = game.confirmedOrder;
+    const temporary = game.temporaryOrder;
+
+    // 守備位置変更情報の格納先
+    const positionChanges = [];
+
+    // ベンチ選手との交代情報の格納先
+    const playerChanges = [];
+
+    // 申告用の交代内容格納先
+    const changes = [];
+
+
+    // ----------------------------------------
+    // 打順単位の差分確認
+    // ----------------------------------------
+    confirmed.forEach((before, index) => {
+
+        const after = temporary[index];
+
+
+        // 選手が交代している場合
+        if (before.number !== after.number) {
+
+            let message =
+                `${POSITION_NAMES[after.position]}` +
+                ` ⇐ 背番号${after.number}`;
+
+            // 選手交代と守備位置変更が同時に
+            // 発生している場合は、申告時に
+            // 打順が分かるように補足する。
+            if (before.position !== after.position) {
+
+                message += `（${index + 1}番）`;
+            }
+
+            playerChanges.push(message);
+
+            return;
+        }
+
+
+        // 同じ選手で守備位置が変わっている場合
+        if (before.position !== after.position) {
+
+            positionChanges.push({
+                from: before.position,
+                to: after.position
+            });
+        }
+    });
+
+
+    // ----------------------------------------
+    // 守備位置変更内容の生成
+    // ----------------------------------------
+
+    // 投手、捕手、ファーストなどの定義順に
+    // 守備位置変更情報を並び替える。
+    positionChanges.sort(
+        (a, b) => a.from - b.from
+    );
+
+    // 生成済みの変更情報を管理する。
+    const processed = new Set();
+
+    positionChanges.forEach((change, index) => {
+
+        // 生成済みの場合は処理しない。
+        if (processed.has(index)) {
+            return;
+        }
+
+        // 変更元と変更先が逆になっている
+        // 守備位置変更情報を検索する。
+        const reverseIndex =
+            positionChanges.findIndex(
+                (other, otherIndex) =>
+
+                    otherIndex !== index &&
+
+                    !processed.has(otherIndex) &&
+
+                    other.from === change.to &&
+
+                    other.to === change.from
+            );
+
+
+        // 2名の選手が守備位置を
+        // 相互に入れ替えている場合
+        if (reverseIndex !== -1) {
+
+            changes.push(
+                `${POSITION_NAMES[change.from]}` +
+                ` ⇔ ${POSITION_NAMES[change.to]}`
+            );
+
+            // 両方の変更情報を処理済みにする。
+            processed.add(index);
+            processed.add(reverseIndex);
+
+        } else {
+
+            // 単方向の守備位置変更として登録する。
+            changes.push(
+                `${POSITION_NAMES[change.from]}` +
+                ` ⇒ ${POSITION_NAMES[change.to]}`
+            );
+
+            processed.add(index);
+        }
+    });
+
+
+    // ----------------------------------------
+    // ベンチ選手との交代情報を追加
+    // ----------------------------------------
+
+    // 守備位置変更の後ろに選手交代情報を追加する。
+    changes.push(...playerChanges);
+
+    return changes;
+}
+
+
+/* ========================================
+   交代確定処理
+   ======================================== */
+
+/**
+ * 仮交代内容を正式な交代として確定する。
+ *
+ * 直前の確定済みオーダーとの差分がある場合のみ、
+ * 交代履歴を追加する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Object} 変更後の試合情報
+ */
+export function confirmSubstitution(game) {
+
+    // 試合中かつ交代編集中のみ確定可能とする。
+    if (!game ||
+        game.status !== GAME_PLAYING ||
+        !game.isEditingSubstitution) {
+
+        throw new Error("選手交代を確定できません。");
+    }
+
+    // 元の試合情報を直接変更しない。
+    const nextGame = structuredClone(game);
+
+
+    // ----------------------------------------
+    // 交代差分確認
+    // ----------------------------------------
+    if (hasSubstitutionDifference(nextGame)) {
+
+        // 審判申告用の交代内容を取得する。
+        const changes = getSubstitutionChanges(nextGame);
+
+        // 交代履歴を追加する。
+        nextGame.substitutionHistory.push({
+
+            // 交代確定回数
+            sequence:
+                nextGame.substitutionHistory.length + 1,
+
+            // 交代確定日時
+            confirmedAt: new Date().toISOString(),
+
+            // 交代内容
+            changes: changes
+        });
+
+
+        // ----------------------------------------
+        // 出場済みフラグの更新
+        // ----------------------------------------
+
+        // 現在出場中の選手の背番号を取得する。
+        const activeNumbers = new Set(
+            nextGame.temporaryOrder.map(
+                item => item.number
+            )
+        );
+
+        // 現在出場している全選手を出場済みにする。
+        nextGame.registeredPlayers.forEach(player => {
+
+            if (activeNumbers.has(player.number)) {
+
+                player.hasPlayed = true;
+            }
+
+            // 一度出場済みとなった選手については、
+            // ベンチに戻ってもフラグを解除しない。
+        });
+    }
+
+
+    // ----------------------------------------
+    // 確定済みオーダー更新
+    // ----------------------------------------
+
+    // 仮オーダーを直前の確定済みオーダーとして
+    // ディープコピーする。
+    nextGame.confirmedOrder =
+        structuredClone(nextGame.temporaryOrder);
+
+    // 交代編集中状態を解除する。
+    nextGame.isEditingSubstitution = false;
+
+    return nextGame;
+}
+
+
+/* ========================================
+   交代キャンセル処理
+   ======================================== */
+
+/**
+ * 未確定の交代内容を全てキャンセルする。
+ *
+ * 直前の確定済みオーダーを復元し、
+ * 交代編集中状態を解除する。
+ *
+ * @param {Object} game 試合情報
+ * @returns {Object} 変更後の試合情報
+ */
+export function cancelSubstitution(game) {
+
+    // 試合中かつ交代編集中のみ取消可能とする。
+    if (!game ||
+        game.status !== GAME_PLAYING ||
+        !game.isEditingSubstitution) {
+
+        throw new Error("選手交代を取り消せません。");
+    }
+
+    // 元の試合情報を直接変更しない。
+    const nextGame = structuredClone(game);
+
+    // 直前の確定済みオーダーに戻す。
+    nextGame.temporaryOrder =
+        structuredClone(nextGame.confirmedOrder);
+
+    // 交代編集中状態を解除する。
+    nextGame.isEditingSubstitution = false;
+
+    // 出場済みフラグおよび履歴は変更しない。
+
+    return nextGame;
+}
+

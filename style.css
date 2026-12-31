@@ -1156,7 +1156,7 @@ button:disabled {
 .bench-register-list {
     display: grid;
     /* 選手情報を2列で表示する。 */
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
     /*
      * 選手数が多い場合は一覧内をスクロールする。

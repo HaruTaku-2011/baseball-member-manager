@@ -2556,3 +2556,12 @@ button:disabled {
     font-size: 13px;
 }
 
+/* ===== 外野手のキャラクター表示順調整 ===== */
+
+/* 外野手はネームプレートの下にキャラクターを表示する。 */
+#game-main-screen.is-playing .game-field-player[data-position="7"] .game-field-character,
+#game-main-screen.is-playing .game-field-player[data-position="8"] .game-field-character,
+#game-main-screen.is-playing .game-field-player[data-position="9"] .game-field-character {
+    order: 1;
+}
+

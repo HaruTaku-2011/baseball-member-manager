@@ -457,142 +457,155 @@ export function applySubstitutionSelection(
    ======================================== */
 
 /**
- * 確定済みオーダーと仮オーダーを比較し、
- * 審判申告用の交代内容を生成する。
+ * 概要   ：確定済みオーダーと仮オーダーを比較し、
+ *          審判申告用の交代内容を生成する。
  *
- * 操作途中の履歴ではなく、
- * 最終的な変更内容のみを生成する。
+ * 引数   ：game - 試合情報
+ * 戻り値 ：交代内容一覧
  *
- * @param {Object} game 試合情報
- * @returns {Array<string>} 交代内容一覧
+ * 備考   ：操作途中の履歴ではなく、
+ *          最終的な変更内容のみを生成する。
  */
 export function getSubstitutionChanges(game) {
 
     const confirmed = game.confirmedOrder;
     const temporary = game.temporaryOrder;
 
-    // 守備位置変更情報の格納先
+    // 守備位置変更情報
     const positionChanges = [];
 
-    // ベンチ選手との交代情報の格納先
+    // 守備位置変更を伴わない選手交代情報
     const playerChanges = [];
 
-    // 申告用の交代内容格納先
+    // 審判申告用交代内容
     const changes = [];
 
 
-    // ----------------------------------------
-    // 打順単位の差分確認
-    // ----------------------------------------
+    // ===== 打順単位の差分確認 =====
+
     confirmed.forEach((before, index) => {
 
         const after = temporary[index];
 
+        // 選手交代の有無を確認する。
+        const playerChanged =
+            before.number !== after.number;
 
-        // 選手が交代している場合
-        if (before.number !== after.number) {
-
-            let message =
-                `${POSITION_NAMES[after.position]}` +
-                ` ⇐ 背番号${after.number}`;
-
-            // 選手交代と守備位置変更が同時に
-            // 発生している場合は、申告時に
-            // 打順が分かるように補足する。
-            if (before.position !== after.position) {
-
-                message += `（${index + 1}番）`;
-            }
-
-            playerChanges.push(message);
-
-            return;
-        }
-
-
-        // 同じ選手で守備位置が変わっている場合
+        // 守備位置が変更されている場合
         if (before.position !== after.position) {
 
+            // 選手交代を伴う場合も守備位置変更として管理する。
             positionChanges.push({
                 from: before.position,
-                to: after.position
+                to: after.position,
+                playerChanged: playerChanged,
+                number: after.number,
+                battingOrder: index + 1
             });
+
+        } else if (playerChanged) {
+
+            // 守備位置変更を伴わない選手交代
+            playerChanges.push(
+                `${POSITION_NAMES[after.position]}` +
+                ` ⇐ 背番号${after.number}`
+            );
         }
     });
 
 
-    // ----------------------------------------
-    // 守備位置変更内容の生成
-    // ----------------------------------------
+    // ===== 守備位置変更情報の整列 =====
 
-    // 投手、捕手、ファーストなどの定義順に
-    // 守備位置変更情報を並び替える。
+    // 守備番号の昇順に並び替える。
     positionChanges.sort(
         (a, b) => a.from - b.from
     );
 
-    // 生成済みの変更情報を管理する。
-    const processed = new Set();
-
-    positionChanges.forEach((change, index) => {
-
-        // 生成済みの場合は処理しない。
-        if (processed.has(index)) {
-            return;
-        }
-
-        // 変更元と変更先が逆になっている
-        // 守備位置変更情報を検索する。
-        const reverseIndex =
-            positionChanges.findIndex(
-                (other, otherIndex) =>
-
-                    otherIndex !== index &&
-
-                    !processed.has(otherIndex) &&
-
-                    other.from === change.to &&
-
-                    other.to === change.from
-            );
+    // 変更元の守備位置をキーとして未処理情報を管理する。
+    const remaining = new Map(
+        positionChanges.map(
+            change => [change.from, change]
+        )
+    );
 
 
-        // 2名の選手が守備位置を
-        // 相互に入れ替えている場合
-        if (reverseIndex !== -1) {
+    // ===== 守備位置変更内容の生成 =====
 
+    while (remaining.size > 0) {
+
+        // 選手交代を伴わない守備位置変更を優先して開始する。
+        let change =
+            [...remaining.values()].find(
+                item => !item.playerChanged
+            ) ?? remaining.values().next().value;
+
+        // 変更元と変更先が逆になっている情報を取得する。
+        const reverse =
+            remaining.get(change.to);
+
+
+        // ===== 2人の守備位置交換 =====
+
+        if (!change.playerChanged &&
+            reverse &&
+            !reverse.playerChanged &&
+            reverse.to === change.from) {
+
+            // 選手交代を伴わない相互交換のみ双方向表示とする。
             changes.push(
                 `${POSITION_NAMES[change.from]}` +
                 ` ⇔ ${POSITION_NAMES[change.to]}`
             );
 
-            // 両方の変更情報を処理済みにする。
-            processed.add(index);
-            processed.add(reverseIndex);
+            // 両方の変更情報を処理済みとする。
+            remaining.delete(change.from);
+            remaining.delete(reverse.from);
 
-        } else {
-
-            // 単方向の守備位置変更として登録する。
-            changes.push(
-                `${POSITION_NAMES[change.from]}` +
-                ` ⇒ ${POSITION_NAMES[change.to]}`
-            );
-
-            processed.add(index);
+            continue;
         }
-    });
 
 
-    // ----------------------------------------
-    // ベンチ選手との交代情報を追加
-    // ----------------------------------------
+        // ===== 連続する守備位置変更 =====
 
-    // 守備位置変更の後ろに選手交代情報を追加する。
+        while (change) {
+
+            const from =
+                POSITION_NAMES[change.from];
+
+            const to =
+                POSITION_NAMES[change.to];
+
+            if (change.playerChanged) {
+
+                // 選手交代を伴う守備位置変更
+                changes.push(
+                    `${from} ⇒ 背番号${change.number}` +
+                    ` ⇒ ${to}（${change.battingOrder}番）`
+                );
+
+            } else {
+
+                // 守備位置のみの変更
+                changes.push(
+                    `${from} ⇒ ${to}`
+                );
+            }
+
+            // 処理済みの変更情報を削除する。
+            remaining.delete(change.from);
+
+            // 移動先を変更元とする次の変更情報を取得する。
+            change = remaining.get(change.to);
+        }
+    }
+
+
+    // ===== 守備位置変更を伴わない選手交代 =====
+
     changes.push(...playerChanges);
 
     return changes;
 }
-
 
 /* ========================================
    交代確定処理

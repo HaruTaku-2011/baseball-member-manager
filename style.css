@@ -1337,19 +1337,10 @@ button:disabled {
     gap: 8px;
     margin-bottom: 12px;
 }
-
     /* 交代確認画面の見出し */
     .game-dialog-header h2 {
         margin: 0;
     }
-
-/* 閉じるボタン */
-#game-substitution-dialog-close {
-    font-size: 22px;
-    min-width: 40px;
-    min-height: 40px;
-    padding: 4px 8px;
-}
 
 /* 交代内容一覧 */
 .substitution-change-list {
@@ -1966,5 +1957,206 @@ button:disabled {
         width: 24px;
         height: 24px;
     }
+}
+
+/* ===== 交代内容表示デザイン ===== */
+
+/* 交代確認画面・交代履歴画面共通設定 */
+.substitution-change-item,
+.substitution-history-change {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+
+/* ===== 守備位置表示 ===== */
+
+.substitution-position-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    background-color: #e2e8f0;
+    color: #1e293b;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+
+/* ===== 交代選手背番号表示 ===== */
+
+.substitution-number-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 4px 12px;
+    background-color: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* ===== 代打打順表示 ===== */
+
+.substitution-batting-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 4px 10px;
+    background-color: #e2e8f0;
+    color: #1e293b;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* ===== 交代内容補足情報 ===== */
+
+.substitution-change-note {
+    font-size: 14px;
+    font-weight: normal;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+
+/* ===== 交代方向矢印 ===== */
+
+.substitution-arrow {
+    position: relative;
+    display: inline-block;
+    width: 32px;
+    height: 24px;
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+/* 矢印の軸部分 */
+.substitution-arrow-line {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 50%;
+    height: 3px;
+    transform: translateY(-50%);
+    background-color: currentColor;
+    border-radius: 3px;
+}
+
+/* 矢印先端共通設定 */
+.substitution-arrow::before,
+.substitution-arrow::after {
+    position: absolute;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    border-top: 3px solid currentColor;
+    border-right: 3px solid currentColor;
+    border-radius: 2px;
+}
+
+/* 右方向矢印 */
+.substitution-arrow-right::after,
+.substitution-arrow-both::after {
+    content: "";
+    right: 3px;
+    transform: translateY(-50%) rotate(45deg);
+}
+
+/* 左方向矢印 */
+.substitution-arrow-left::before,
+.substitution-arrow-both::before {
+    content: "";
+    left: 3px;
+    transform: translateY(-50%) rotate(-135deg);
+}
+
+
+/* ===== 交代確認画面見出し ===== */
+
+#game-substitution-dialog-title:focus {
+    outline: none;
+}
+
+
+/* ===== 交代確認画面メッセージ領域 ===== */
+
+#game-substitution-status {
+    min-height: 0;
+}
+
+    #game-substitution-status:empty {
+        display: none;
+    }
+
+
+/* ===== 交代確認画面操作ボタン ===== */
+
+.substitution-dialog-actions button {
+    width: 120px;
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px;
+}
+
+/* 交代履歴画面の閉じるボタン */
+#game-history-close {
+    width: 120px;
+    min-height: 44px;
+}
+
+
+/* ===== 小型画面向け設定 ===== */
+
+@media screen and (max-width: 440px) {
+
+    .substitution-change-item,
+    .substitution-history-change {
+        gap: 6px;
+    }
+
+    .substitution-position-badge {
+        width: 34px;
+        height: 34px;
+        font-size: 18px;
+    }
+
+    .substitution-number-badge,
+    .substitution-batting-badge {
+        min-height: 34px;
+        padding: 4px 8px;
+        font-size: 14px;
+    }
+
+    .substitution-arrow {
+        width: 26px;
+    }
+
+    .substitution-dialog-actions {
+        flex-wrap: nowrap;
+    }
+
+        .substitution-dialog-actions button {
+            flex: 1 1 0;
+            width: auto;
+            min-width: 0;
+            padding: 6px 4px;
+            font-size: 14px;
+        }
 }
 

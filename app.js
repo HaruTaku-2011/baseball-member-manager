@@ -2565,10 +2565,20 @@ function registerGameEvents() {
         }
     );
 
-    // 交代キャンセルボタン
+    // 交代クリアボタン
     substitutionElements.cancel.addEventListener(
         "click",
         () => {
+
+            // 未確定の交代内容を全て破棄するため確認を行う。
+            const result = window.confirm(
+                "未確定の交代内容を全てクリアしますか？\n\n" +
+                "直前に確定した状態に戻ります。"
+            );
+
+            if (!result) {
+                return;
+            }
 
             finishSubstitutionEditing(false);
         }
@@ -4261,6 +4271,143 @@ function updateSubstitutionDialogControls() {
     substitutionElements.close.disabled = isGameBusy;
 }
 
+// ===== 交代内容表示共通処理 =====
+
+/**
+ * 概要   ：交代内容文字列から画面表示用要素を生成する。
+ *
+ * 引数   ：change - 交代内容文字列
+ * 戻り値 ：DocumentFragment
+ *
+ * 備考   ：保存済み交代履歴の内容は変更しない。
+ */
+function createSubstitutionChangeContent(change) {
+
+    const fragment = document.createDocumentFragment();
+
+    // 矢印を区切りとして交代内容を分割する。
+    const tokens = change.split(
+        /\s*(⇔|⇒|⇐|↔|→|←)\s*/
+    );
+
+    // 矢印種別定義
+    const arrowDirections = {
+        "⇒": "right",
+        "→": "right",
+        "⇐": "left",
+        "←": "left",
+        "⇔": "both",
+        "↔": "both"
+    };
+
+    for (const token of tokens) {
+
+        if (token.trim() === "") {
+            continue;
+        }
+
+
+        // ===== 矢印表示 =====
+
+        const direction = arrowDirections[token];
+
+        if (direction) {
+
+            const arrow = document.createElement("span");
+
+            arrow.className =
+                `substitution-arrow substitution-arrow-${direction}`;
+
+            arrow.setAttribute("role", "img");
+            arrow.setAttribute("aria-label", token);
+
+            // 矢印の軸部分を生成する。
+            const line = document.createElement("span");
+
+            line.className = "substitution-arrow-line";
+
+            arrow.appendChild(line);
+
+            fragment.appendChild(arrow);
+
+            continue;
+        }
+
+
+        // ===== 補足情報の分離 =====
+
+        const noteMatch = token.trim().match(/（[^）]*）$/);
+
+        const note = noteMatch ? noteMatch[0] : "";
+
+        const label = noteMatch
+            ? token.trim().slice(0, -note.length)
+            : token.trim();
+
+
+        // ===== 交代情報表示 =====
+
+        const item = document.createElement("span");
+
+        // 守備位置名称に対応する守備番号を取得する。
+        const position = Object.keys(POSITION_NAMES).find(
+            key => POSITION_NAMES[key] === label
+        );
+
+        if (position !== undefined) {
+
+            // 守備位置は簡略名称で表示する。
+            item.className =
+                "substitution-position-badge";
+
+            item.textContent =
+                POSITION_SHORT_NAMES[position];
+
+            item.title = label;
+
+        } else if (/^背番号\d+$/.test(label)) {
+
+            // 背番号は選手交代用の表示形式とする。
+            item.className =
+                "substitution-number-badge";
+
+            item.textContent = label;
+
+        } else if (/^\d+番$/.test(label)) {
+
+            // 代打などの打順表示
+            item.className =
+                "substitution-batting-badge";
+
+            item.textContent = label;
+
+        } else {
+
+            // その他の文字列はそのまま表示する。
+            item.textContent = label;
+        }
+
+        fragment.appendChild(item);
+
+
+        // ===== 補足情報表示 =====
+
+        if (note !== "") {
+
+            const noteElement =
+                document.createElement("span");
+
+            noteElement.className =
+                "substitution-change-note";
+
+            noteElement.textContent = note;
+
+            fragment.appendChild(noteElement);
+        }
+    }
+
+    return fragment;
+}
 
 /**
  * 現在の仮交代内容を表示する。
@@ -4311,7 +4458,10 @@ function openSubstitutionDialog() {
             const item = document.createElement("div");
 
             item.className = "substitution-change-item";
-            item.textContent = change;
+
+            item.appendChild(
+                createSubstitutionChangeContent(change)
+            );
 
             substitutionElements.list.appendChild(item);
         });
@@ -4554,7 +4704,10 @@ function openSubstitutionHistory() {
             const item = document.createElement("div");
 
             item.className = "substitution-history-change";
-            item.textContent = change;
+
+            item.appendChild(
+                createSubstitutionChangeContent(change)
+            );
 
             container.appendChild(item);
         });

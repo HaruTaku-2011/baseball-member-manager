@@ -149,36 +149,46 @@
             <dialog id="game-substitution-dialog"
                     class="game-dialog"
                     aria-labelledby="game-substitution-dialog-title">
+
                 <!-- ダイアログ見出し -->
-                <div class="game-dialog-header">
-                    <h2 id="game-substitution-dialog-title">
-                        交代内容
-                    </h2>
-                    <!-- 仮交代を維持したまま画面を閉じる -->
-                    <button type="button"
-                            id="game-substitution-dialog-close"
-                            aria-label="閉じる">
-                        ×
-                    </button>
-                </div>
+                <h2 id="game-substitution-dialog-title"
+                    tabindex="-1"
+                    autofocus>
+                    交代内容
+                </h2>
+
                 <!-- 審判申告用の交代内容表示領域 -->
                 <div id="game-substitution-list"
-                     class="substitution-change-list"></div>
+                     class="substitution-change-list">
+                </div>
+
                 <!-- 処理結果メッセージ表示領域 -->
                 <div id="game-substitution-status"
                      class="status-message"
-                     role="status"></div>
-                <!-- 交代操作ボタン -->
-                <div class="button-area">
-                    <!-- 仮交代内容を全て取り消す -->
+                     role="status">
+                </div>
+
+                <!-- ===== 交代操作ボタン ===== -->
+                <div class="button-area substitution-dialog-actions">
+
+                    <!-- 仮交代内容を正式に確定する。 -->
                     <button type="button"
-                            id="game-substitution-cancel">
-                        キャンセル
+                            id="game-substitution-confirm"
+                            class="primary-button">
+                        交代確定
                     </button>
-                    <!-- 仮交代内容を正式に確定する -->
+
+                    <!-- 仮交代内容を全て取り消す。 -->
                     <button type="button"
-                            id="game-substitution-confirm">
-                        確定
+                            id="game-substitution-cancel"
+                            class="danger-button">
+                        交代クリア
+                    </button>
+
+                    <!-- 仮交代を維持したまま画面を閉じる。 -->
+                    <button type="button"
+                            id="game-substitution-dialog-close">
+                        閉じる
                     </button>
                 </div>
             </dialog>

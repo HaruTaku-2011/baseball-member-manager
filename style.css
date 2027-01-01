@@ -449,8 +449,8 @@ button:disabled {
 
 .game-list-header {
     display: flex;
-    /* 見出しと操作ボタンを左右に配置する。 */
-    justify-content: space-between;
+    /* 画面遷移ボタンを右端に配置する。 */
+    justify-content: flex-end;
     /* 垂直方向の中央に配置する。 */
     align-items: center;
     /* 横幅が不足した場合は折り返す。 */
@@ -1556,3 +1556,48 @@ button:disabled {
         flex-shrink: 0;
         margin: 0;
     }
+
+/* ===== ヘッダー非表示制御 ===== */
+
+/* 試合メイン画面ではヘッダー領域を非表示とする。 */
+#app-header[hidden] {
+    display: none;
+}
+
+/* ===== 試合情報登録画面レイアウト ===== */
+
+/* 登録画面の最大幅を制限し、左右中央に配置する。 */
+#game-register-screen {
+    width: 100%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
+}
+
+    /* 登録パネルの幅を画面領域に合わせる。 */
+    #game-register-screen > .panel {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    /* 入力領域が親要素の幅を超えないようにする。 */
+    #game-register-screen .game-form-fields,
+    #game-register-screen .input-group {
+        min-width: 0;
+    }
+
+    /* 各入力欄の横幅を統一する。 */
+    /* iPad Safariでの日付入力欄のはみ出しを防止する。 */
+    #game-register-screen input,
+    #game-register-screen select,
+    #game-register-screen textarea {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+

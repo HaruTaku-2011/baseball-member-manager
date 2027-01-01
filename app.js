@@ -1493,6 +1493,10 @@ async function registerServiceWorker() {
  */
 function showScreen(screen) {
 
+    // ヘッダー領域およびタイトル表示要素を取得する。
+    const appHeader = document.getElementById("app-header");
+    const appHeaderTitle = document.getElementById("app-header-title");
+
     // 全画面を非表示にする。
     gameElements.listScreen.hidden = true;
     gameElements.registerScreen.hidden = true;
@@ -1501,6 +1505,31 @@ function showScreen(screen) {
 
     // 試合メイン画面のメニューを閉じる。
     mainElements.menu.open = false;
+
+    // 遷移先の画面に応じてタイトルを切り替える。
+    switch (screen) {
+
+        case gameElements.listScreen:
+
+            // 試合一覧画面
+            appHeaderTitle.textContent = "試合一覧";
+            break;
+
+        case gameElements.registerScreen:
+
+            // 試合情報登録画面
+            appHeaderTitle.textContent = "試合情報登録";
+            break;
+
+        case gameElements.playerScreen:
+
+            // 選手マスタ管理画面
+            appHeaderTitle.textContent = "選手マスタ管理";
+            break;
+    }
+
+    // 試合メイン画面のみヘッダー領域を非表示とする。
+    appHeader.hidden = (screen === mainElements.screen);
 
     // 指定された画面のみ表示する。
     screen.hidden = false;

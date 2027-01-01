@@ -1469,6 +1469,11 @@ button:disabled {
 #game-settings-dialog {
     width: min(420px, calc(100% - 24px));
 }
+/* 設定画面の見出しにはフォーカス枠を表示しない。 */
+/* 見出しは操作対象ではなく、初期フォーカス先として使用する。 */
+#game-settings-dialog-title:focus {
+    outline: none;
+}
 
 /* 設定項目の表示領域 */
 .game-settings-section {

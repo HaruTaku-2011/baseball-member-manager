@@ -608,17 +608,20 @@
                 <!-- 登録・編集状態に応じて名称を切り替える -->
                 <h3 id="player-form-title">選手登録</h3>
                 <form id="player-form">
+
                     <!-- ===== 選手登録入力レイアウト ===== -->
                     <div class="player-form-layout">
+
                         <!-- ===== 個人写真登録領域 ===== -->
                         <div class="player-photo-editor">
+
                             <!-- 写真のプレビュー表示 -->
                             <img id="player-photo-preview"
                                  class="player-photo-preview"
                                  src="./player-default.png"
                                  alt="選手写真">
 
-                            <!-- 個人写真の登録状態を表示する。 -->
+                            <!-- 個人写真の登録状態 -->
                             <span id="player-photo-state"
                                   class="player-photo-state">
                                 個人写真未登録
@@ -632,7 +635,6 @@
 
                             <!-- 写真操作ボタン -->
                             <div class="player-photo-actions">
-
                                 <button type="button"
                                         id="player-photo-select">
                                     写真選択
@@ -644,67 +646,83 @@
                                         disabled>
                                     写真削除
                                 </button>
+                            </div>
+                        </div>
 
+                        <!-- ===== 選手情報入力・操作領域 ===== -->
+                        <div class="player-form-details">
+
+                            <!-- 選手情報入力領域 -->
+                            <div class="player-input-area">
+
+                                <!-- 背番号入力 -->
+                                <div class="input-group">
+                                    <label for="player-number">
+                                        背番号
+                                    </label>
+                                    <input type="number"
+                                           id="player-number"
+                                           min="0"
+                                           step="1"
+                                           required>
+                                </div>
+
+                                <!-- 苗字入力 -->
+                                <div class="input-group">
+                                    <label for="player-last-name">
+                                        苗字
+                                    </label>
+                                    <input type="text"
+                                           id="player-last-name"
+                                           required>
+                                </div>
+
+                                <!-- 名前入力 -->
+                                <div class="input-group">
+                                    <label for="player-first-name">
+                                        名前
+                                    </label>
+                                    <input type="text"
+                                           id="player-first-name"
+                                           required>
+                                </div>
+
+                                <!-- 学年選択 -->
+                                <div class="input-group">
+                                    <label for="player-grade">
+                                        学年
+                                    </label>
+                                    <select id="player-grade"
+                                            required>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- ===== 選手登録・編集操作領域 ===== -->
+                            <div class="player-form-actions">
+
+                                <!-- 写真・入力エラーメッセージ表示領域 -->
+                                <div id="player-form-status"
+                                     class="status-message"
+                                     role="status">
+                                </div>
+
+                                <!-- 選手登録・編集操作ボタン -->
+                                <div class="button-area">
+                                    <button type="button"
+                                            id="player-edit-cancel"
+                                            hidden>
+                                        編集取消
+                                    </button>
+
+                                    <button type="submit"
+                                            id="player-submit"
+                                            class="primary-button">
+                                        選手追加
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <!-- 選手情報入力領域 -->
-                        <div class="player-input-area">
-                            <!-- 背番号入力 -->
-                            <div class="input-group">
-                                <label for="player-number">
-                                    背番号
-                                </label>
-                                <input type="number"
-                                       id="player-number"
-                                       min="0"
-                                       step="1"
-                                       required>
-                            </div>
-                            <!-- 苗字入力 -->
-                            <div class="input-group">
-                                <label for="player-last-name">
-                                    苗字
-                                </label>
-                                <input type="text"
-                                       id="player-last-name"
-                                       required>
-                            </div>
-                            <!-- 名前入力 -->
-                            <div class="input-group">
-                                <label for="player-first-name">
-                                    名前
-                                </label>
-                                <input type="text"
-                                       id="player-first-name"
-                                       required>
-                            </div>
-                            <!-- 学年選択 -->
-                            <div class="input-group">
-                                <label for="player-grade">
-                                    学年
-                                </label>
-                                <!-- 学年の選択肢はJavaScriptで生成する。 -->
-                                <!-- constants.jsの学年定義を使用する。 -->
-                                <select id="player-grade"
-                                        required>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- 選手登録・編集操作ボタン -->
-                    <div class="button-area">
-                        <!-- 編集状態の場合のみ表示する -->
-                        <button type="button"
-                                id="player-edit-cancel"
-                                hidden>
-                            編集取消
-                        </button>
-                        <!-- 編集状態の場合は名称を変更する -->
-                        <button type="submit"
-                                id="player-submit"
-                                class="primary-button">
-                            選手追加
-                        </button>
                     </div>
                 </form>
             </div>
@@ -738,29 +756,33 @@
                 </div>
             </div>
 
-            <!-- ===== メッセージ表示領域 ===== -->
-            <!-- 保存結果やエラーメッセージなどを表示する。 -->
-            <div id="player-status"
-                 class="status-message"
-                 role="status">
-            </div>
-
             <!-- ===== 選手マスタ保存操作領域 ===== -->
-            <!-- 選手情報の追加・編集・削除は一時データに対して行い、保存ボタン押下時にDBへ反映する。 -->
-            <div class="button-area">
-                <!-- 未保存の変更を全て取り消す -->
-                <button type="button"
-                        id="player-discard"
-                        disabled>
-                    変更取消
-                </button>
-                <!-- 選手情報をDBに一括保存する -->
-                <button type="button"
-                        id="player-save"
-                        class="primary-button"
-                        disabled>
-                    保存
-                </button>
+            <div class="player-master-footer">
+
+                <!-- 保存結果・未保存変更などのメッセージ表示領域 -->
+                <div id="player-status"
+                     class="status-message"
+                     role="status">
+                </div>
+
+                <!-- 選手マスタ保存操作ボタン -->
+                <div class="button-area">
+
+                    <!-- 未保存の変更を全て取り消す -->
+                    <button type="button"
+                            id="player-discard"
+                            disabled>
+                        変更取消
+                    </button>
+
+                    <!-- 選手情報をDBに一括保存する -->
+                    <button type="button"
+                            id="player-save"
+                            class="primary-button"
+                            disabled>
+                        保存
+                    </button>
+                </div>
             </div>
         </section>
     </main>

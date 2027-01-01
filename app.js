@@ -146,6 +146,8 @@ const elements = {
 
     status: document.getElementById("player-status"),
 
+    formStatus: document.getElementById("player-form-status"),
+
     save: document.getElementById("player-save"),
 
     discard: document.getElementById("player-discard")
@@ -662,14 +664,14 @@ async function selectPlayerPhoto(file) {
         // 写真プレビューを更新する。
         renderPlayerPhotoPreview();
 
-        showMessage(
+        showPlayerFormMessage(
             "写真を選択しました。"
         );
 
     } catch (error) {
 
         // 読み込み失敗時は変更前の写真を保持する。
-        showMessage(error.message, "error");
+        showPlayerFormMessage(error.message, "error");
 
     } finally {
 
@@ -701,7 +703,7 @@ function removePlayerPhoto() {
 
     updateControls();
 
-    showMessage("個人写真を解除しました。");
+    showPlayerFormMessage("個人写真を解除しました。");
 }
 
 /* ============================================================
@@ -733,6 +735,28 @@ function showMessage(message, type = "") {
     elements.status.textContent = message;
 }
 
+/**
+ * 概要   ：選手登録・編集領域にメッセージを表示する。
+ *
+ * 引数   ：message - 表示するメッセージ
+ *          type    - メッセージ種別
+ * 戻り値 ：なし
+ */
+function showPlayerFormMessage(message, type = "") {
+
+    // 以前のメッセージ種別を解除する。
+    elements.formStatus.className = "status-message";
+
+    // メッセージ種別に応じたスタイルを設定する。
+    if (type !== "") {
+        elements.formStatus.classList.add(
+            `status-${type}`
+        );
+    }
+
+    // メッセージを表示する。
+    elements.formStatus.textContent = message;
+}
 
 /* ============================================================
  * 学年選択肢生成処理
@@ -796,6 +820,9 @@ function resetPlayerForm() {
 
     // 汎用人物画像を表示する。
     renderPlayerPhotoPreview();
+
+    // フォーム用メッセージを初期化する。
+    showPlayerFormMessage("");
 
     // 画面表示を新規登録状態に戻す。
     elements.formTitle.textContent = "選手登録";
@@ -1176,8 +1203,8 @@ function applyPlayer(event) {
 
     } catch (error) {
 
-        // 入力エラーなどを画面に表示する。
-        showMessage(error.message, "error");
+        // 入力エラーを選手登録・編集領域に表示する。
+        showPlayerFormMessage(error.message, "error");
     }
 }
 
@@ -1215,6 +1242,9 @@ function startPlayerEdit(number) {
 
     // 写真プレビューを更新する。
     renderPlayerPhotoPreview();
+
+    // フォーム用メッセージを初期化する。
+    showPlayerFormMessage("");
 
     // 選手情報を入力欄に設定する。
     elements.number.value = player.number;

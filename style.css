@@ -2160,3 +2160,164 @@ button:disabled {
         }
 }
 
+/* ===== 交代関連ダイアログ表示幅 ===== */
+
+#game-substitution-dialog,
+#game-history-dialog {
+    max-width: 560px;
+}
+
+/* ===== 選手マスタ登録・編集領域最適化 ===== */
+
+#player-master-screen .player-form-layout {
+    grid-template-columns: 168px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    margin-top: 8px;
+    margin-bottom: 0;
+}
+
+/* 個人写真登録領域 */
+#player-master-screen .player-photo-editor {
+    gap: 4px;
+    min-width: 0;
+}
+
+/* 写真プレビューのサイズを縮小する。 */
+#player-master-screen .player-photo-preview {
+    width: 76px;
+    height: 76px;
+}
+
+/* 写真登録状態表示 */
+#player-master-screen .player-photo-state {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* 写真操作ボタン */
+#player-master-screen .player-photo-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+}
+
+    #player-master-screen .player-photo-actions button {
+        width: 80px;
+        min-width: 0;
+        min-height: 32px;
+        padding: 4px;
+        font-size: 13px;
+    }
+
+
+/* ===== 選手情報入力・操作領域 ===== */
+
+.player-form-details {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* 入力欄下部のメッセージ・操作ボタン領域 */
+.player-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* 写真読み込み結果・入力エラー表示 */
+#player-form-status {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+    /* メッセージ未表示時は余白を設けない。 */
+    #player-form-status:empty {
+        display: none;
+    }
+
+/* 選手登録・編集操作ボタン */
+.player-form-actions .button-area {
+    flex-shrink: 0;
+    margin-top: 0;
+    margin-left: auto;
+}
+
+    .player-form-actions .button-area button {
+        width: 120px;
+    }
+
+
+/* ===== 選手マスタ保存操作領域 ===== */
+
+.player-master-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 12px;
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+    /* 保存結果・未保存変更メッセージ */
+    .player-master-footer #player-status {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        padding: 0;
+        font-size: 14px;
+    }
+
+    /* 保存操作ボタン */
+    .player-master-footer .button-area {
+        flex-shrink: 0;
+        margin-top: 0;
+        margin-left: auto;
+    }
+
+        .player-master-footer .button-area button {
+            width: 120px;
+        }
+
+
+/* ===== 小型画面向け設定 ===== */
+
+@media screen and (max-width: 650px) {
+
+    /* 横幅が不足する場合は縦並びに変更する。 */
+    #player-master-screen .player-form-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .player-form-details {
+        width: 100%;
+    }
+
+    #player-form-status {
+        flex-basis: 100%;
+    }
+
+    .player-master-footer #player-status {
+        flex-basis: 100%;
+    }
+
+        .player-master-footer #player-status:empty {
+            display: none;
+        }
+}
+

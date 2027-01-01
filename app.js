@@ -365,6 +365,10 @@ const mainElements = {
     fieldPositions:
         document.getElementById("game-field-positions"),
 
+    // ベンチ展開・収納ボタン
+    benchToggle:
+        document.getElementById("game-bench-toggle"),
+
     // ベンチ選手一覧
     benchList:
         document.getElementById("game-bench-list"),
@@ -2678,6 +2682,30 @@ function registerGameEvents() {
         closeGameMain
     );
 
+    // ベンチ展開・収納ボタン
+    mainElements.benchToggle.addEventListener(
+        "click",
+        () => {
+
+            // 試合中のみ開閉操作を許可する。
+            if (currentGame === null ||
+                currentGame.status !== GAME_PLAYING ||
+                isGameBusy) {
+
+                return;
+            }
+
+            // 現在の展開状態を取得する。
+            const expanded =
+                mainElements.screen.classList.contains(
+                    "is-bench-open"
+                );
+
+            // 展開状態を反転する。
+            setGameBenchExpanded(!expanded);
+        }
+    );
+
     // ベンチ登録画面表示ボタン
     mainElements.benchRegister.addEventListener(
         "click",
@@ -2830,6 +2858,9 @@ async function openGameMain(gameId) {
 
         // 現在の操作対象試合として保持する。
         currentGame = game;
+
+        // ベンチの展開状態を初期化する。
+        setGameBenchExpanded(false);
 
         // 前回の選択情報が残らないように初期化する。
         selectedOrderTarget = null;
@@ -3538,6 +3569,21 @@ function configureOrderSelectionButton(button, type, value) {
  */
 function renderMainField() {
 
+    // 試合中かどうかを判定する。
+    const isPlaying = currentGame.status === GAME_PLAYING;
+
+    // 試合状態に応じてメイン画面の表示形式を切り替える。
+    mainElements.screen.classList.toggle(
+        "is-playing",
+        isPlaying
+    );
+
+    // 試合中以外はベンチの展開状態を初期化する。
+    if (!isPlaying) {
+
+        setGameBenchExpanded(false);
+    }
+
     // 既存の守備位置表示を全て削除する。
     mainElements.fieldPositions.replaceChildren();
 
@@ -3617,6 +3663,19 @@ function renderMainField() {
             // 守備位置では簡略名を表示する。
             playerName.textContent =
                 `${item.number} ${getShortName(player)}`;
+
+            // 試合中は選手キャラクターを表示する。
+            if (isPlaying) {
+
+                const playerImage = document.createElement("img");
+
+                playerImage.className = "game-field-character";
+                playerImage.src = "./player-field.png";
+                playerImage.alt = "";
+                playerImage.draggable = false;
+
+                button.prepend(playerImage);
+            }
         }
 
         button.appendChild(playerName);
@@ -3637,6 +3696,37 @@ function renderMainField() {
 /* ============================================================
  * ベンチ選手表示処理
  * ============================================================ */
+
+/* ===== ベンチ展開・収納処理 ===== */
+/**
+ * 概要   ：試合中のベンチ表示状態を変更する。
+ * 引数   ：expanded - true：展開、false：収納
+ * 戻り値 ：なし
+ */
+function setGameBenchExpanded(expanded) {
+
+    // メイン画面のベンチ展開状態を変更する。
+    mainElements.screen.classList.toggle(
+        "is-bench-open",
+        expanded
+    );
+
+    // 現在の表示状態に応じて矢印を切り替える。
+    mainElements.benchToggle.textContent =
+        expanded ? "▶" : "◀";
+
+    // 展開状態を設定する。
+    mainElements.benchToggle.setAttribute(
+        "aria-expanded",
+        String(expanded)
+    );
+
+    // ボタンの操作名称を変更する。
+    mainElements.benchToggle.setAttribute(
+        "aria-label",
+        expanded ? "ベンチを閉じる" : "ベンチを開く"
+    );
+}
 
 /**
  * 概要   ：ベンチ登録選手のうち、現在オーダーに

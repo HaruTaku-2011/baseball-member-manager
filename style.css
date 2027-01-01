@@ -2321,3 +2321,238 @@ button:disabled {
         }
 }
 
+/* ===== 試合中専用レイアウト ===== */
+
+/* ベンチ収納時の画面レイアウト */
+#game-main-screen.is-playing .game-main-layout {
+    grid-template-columns: minmax(0, 24%) minmax(0, 1fr) 44px;
+}
+
+/* ベンチ展開時の画面レイアウト */
+#game-main-screen.is-playing.is-bench-open .game-main-layout {
+    grid-template-columns: minmax(0, 24%) minmax(0, 1fr) clamp(190px, 22vw, 240px);
+}
+
+/* 試合中のグラウンド背景を切り替える。 */
+#game-main-screen.is-playing .game-field {
+    width: 100%;
+    width: min(100%, 100cqw, calc(100cqh * 1.77778));
+    max-width: none;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background-image: url("./field-dome-playing.png");
+    background-size: contain;
+}
+
+/* ===== 試合中専用守備位置表示 ===== */
+
+/* キャラクターと選手情報を縦方向に配置する。 */
+#game-main-screen.is-playing .game-field-player {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    transform: translate(-50%, -100%);
+    width: clamp(64px, 15%, 124px);
+    max-width: none;
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    --character-height: clamp(32px, 7cqw, 64px);
+}
+
+/* 選手キャラクター */
+#game-main-screen.is-playing .game-field-character {
+    display: block;
+    width: auto;
+    height: var(--character-height);
+    max-width: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.4));
+}
+
+/* 従来の改行要素を非表示とする。 */
+#game-main-screen.is-playing .game-field-player > br {
+    display: none;
+}
+
+/* ネームプレート共通設定 */
+#game-main-screen.is-playing .game-field-player > span {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 2px 3px;
+    background-color: rgba(255, 255, 255, 0.95);
+    color: #1e293b;
+    font-size: clamp(10px, 1.7cqw, 13px);
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+    /* 守備位置名称 */
+    #game-main-screen.is-playing .game-field-player > span:first-of-type {
+        border-radius: 5px 5px 0 0;
+        padding-bottom: 0;
+    }
+
+    /* 選手名称 */
+    #game-main-screen.is-playing .game-field-player > span:last-of-type {
+        border-radius: 0 0 5px 5px;
+        padding-top: 1px;
+        box-shadow: 0 3px 4px rgba(0, 0, 0, 0.3);
+    }
+
+/* 交代対象選手の強調表示 */
+#game-main-screen.is-playing .game-field-player.is-changed > span {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+/* 選択中の選手の強調表示 */
+#game-main-screen.is-playing .game-field-player.is-selected > span {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+/* ===== 試合中専用守備位置座標 ===== */
+
+/* 投手 */
+#game-main-screen.is-playing .game-field-player[data-position="1"] {
+    left: 50%;
+    top: 66%;
+    --character-height: clamp(36px, 8cqw, 72px);
+}
+
+/* 捕手 */
+#game-main-screen.is-playing .game-field-player[data-position="2"] {
+    left: 50%;
+    top: 96%;
+    --character-height: clamp(40px, 9cqw, 80px);
+}
+
+/* ファースト */
+#game-main-screen.is-playing .game-field-player[data-position="3"] {
+    left: 86%;
+    top: 62%;
+}
+
+/* セカンド */
+#game-main-screen.is-playing .game-field-player[data-position="4"] {
+    left: 65%;
+    top: 55%;
+}
+
+/* サード */
+#game-main-screen.is-playing .game-field-player[data-position="5"] {
+    left: 14%;
+    top: 62%;
+}
+
+/* ショート */
+#game-main-screen.is-playing .game-field-player[data-position="6"] {
+    left: 35%;
+    top: 55%;
+}
+
+/* レフト */
+#game-main-screen.is-playing .game-field-player[data-position="7"] {
+    left: 22%;
+    top: 43%;
+    --character-height: clamp(26px, 5.5cqw, 48px);
+}
+
+/* センター */
+#game-main-screen.is-playing .game-field-player[data-position="8"] {
+    left: 50%;
+    top: 43%;
+    --character-height: clamp(26px, 5.5cqw, 48px);
+}
+
+/* ライト */
+#game-main-screen.is-playing .game-field-player[data-position="9"] {
+    left: 78%;
+    top: 43%;
+    --character-height: clamp(26px, 5.5cqw, 48px);
+}
+
+/* ===== ベンチ展開・収納表示 ===== */
+
+/* ベンチ見出しと開閉ボタンの配置 */
+.game-bench-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* 試合前・試合終了後は開閉ボタンを表示しない。 */
+.game-bench-toggle {
+    display: none;
+}
+
+/* 試合中のみ開閉ボタンを表示する。 */
+#game-main-screen.is-playing .game-bench-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    min-width: 32px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+/* 試合中のベンチパネル */
+#game-main-screen.is-playing .game-bench-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px;
+    overflow: hidden;
+}
+
+    /* ベンチ見出しの高さを維持する。 */
+    #game-main-screen.is-playing .game-bench-panel .section-header {
+        flex-shrink: 0;
+    }
+
+/* ベンチ収納時の余白調整 */
+#game-main-screen.is-playing:not(.is-bench-open) .game-bench-panel {
+    align-items: center;
+    padding: 4px;
+}
+
+    /* ベンチ収納時は見出し・人数・選手一覧を非表示とする。 */
+    #game-main-screen.is-playing:not(.is-bench-open) .game-bench-panel h3,
+    #game-main-screen.is-playing:not(.is-bench-open) #game-bench-count,
+    #game-main-screen.is-playing:not(.is-bench-open) #game-bench-list {
+        display: none;
+    }
+
+/* ベンチ展開時の人数表示 */
+#game-main-screen.is-playing #game-bench-count {
+    white-space: nowrap;
+}
+
+/* ベンチ選手一覧のみスクロール可能とする。 */
+#game-main-screen.is-playing #game-bench-list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+}
+
+/* 試合中のベンチ選手表示をコンパクトにする。 */
+#game-main-screen.is-playing .game-bench-item {
+    min-height: 44px;
+    padding: 4px;
+    font-size: 13px;
+}
+

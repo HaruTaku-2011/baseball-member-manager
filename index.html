@@ -401,14 +401,26 @@
                 </div>
                 <!-- ===== ベンチ選手表示領域 ===== -->
                 <div class="game-bench-panel">
+                    <!-- ベンチ表示ヘッダー -->
                     <div class="section-header">
-                        <h3>ベンチ</h3>
+                        <div class="game-bench-heading">
+                            <!-- ベンチ展開・収納ボタン -->
+                            <button type="button"
+                                    id="game-bench-toggle"
+                                    class="game-bench-toggle"
+                                    aria-label="ベンチを開く"
+                                    aria-expanded="false"
+                                    aria-controls="game-bench-list">
+                                ◀
+                            </button>
+                            <h3>ベンチ</h3>
+                        </div>
                         <!-- ベンチ選手数表示 -->
                         <span id="game-bench-count">
                             0人
                         </span>
                     </div>
-                    <!-- ベンチ登録済み選手のうち、現在出場していない選手を表示する。 -->
+                    <!-- 現在出場していない選手を表示する。 -->
                     <div id="game-bench-list">
                     </div>
                 </div>

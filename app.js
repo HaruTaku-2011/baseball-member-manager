@@ -37,7 +37,8 @@ import {
     getFullName,
     createPlayerExportJson,
     parsePlayerImportJson,
-    getShortName
+    getShortName,
+    readPlayerPhoto
 } from "./players.js";
 
 import {
@@ -92,6 +93,14 @@ let savedPlayers = [];
 // 編集中選手一覧
 // 選手の追加・編集・削除は本データに対して行う。
 let workingPlayers = [];
+
+// ===== 選手写真管理用内部変数 =====
+
+// アプリ標準の汎用人物画像
+const DEFAULT_PLAYER_PHOTO_URL = "./player-default.png";
+
+// 選手登録・編集中の個人写真
+let editingPhotoDataUrl = null;
 
 // 編集対象選手の背番号
 // nullの場合は新規登録状態とする。
@@ -170,6 +179,31 @@ const playerTransferElements = {
     // インポートファイル選択欄
     importFile:
         document.getElementById("player-import-file")
+};
+
+// ===== 選手写真関連HTML要素取得 =====
+
+const photoElements = {
+
+    // 個人写真表示領域
+    preview:
+        document.getElementById("player-photo-preview"),
+
+    // 個人写真登録状態
+    state:
+        document.getElementById("player-photo-state"),
+
+    // 写真ファイル選択欄
+    file:
+        document.getElementById("player-photo-file"),
+
+    // 写真選択ボタン
+    select:
+        document.getElementById("player-photo-select"),
+
+    // 写真削除ボタン
+    remove:
+        document.getElementById("player-photo-remove")
 };
 
 /* ============================================================
@@ -517,6 +551,150 @@ function hasChanges() {
         JSON.stringify(workingPlayers);
 }
 
+// ===== 選手写真表示共通処理 =====
+
+/**
+ * 概要   ：指定された画像要素に選手写真を設定する。
+ *
+ * 引数   ：image - 表示対象の画像要素
+ *          photoDataUrl - 個人写真
+ * 戻り値 ：なし
+ */
+function setPlayerPhoto(image, photoDataUrl) {
+
+    // 以前の画像読み込みエラー処理を解除する。
+    image.onerror = null;
+
+    // 個人写真が登録されている場合
+    if (photoDataUrl) {
+
+        // 写真の読み込みに失敗した場合は汎用人物画像を使用する。
+        image.onerror = () => {
+
+            // エラー処理の繰り返しを防止する。
+            image.onerror = null;
+
+            image.src = DEFAULT_PLAYER_PHOTO_URL;
+        };
+
+        image.src = photoDataUrl;
+
+    } else {
+
+        // 個人写真が未登録の場合は汎用人物画像を使用する。
+        image.src = DEFAULT_PLAYER_PHOTO_URL;
+    }
+}
+
+/**
+ * 概要   ：選手一覧などで使用する写真要素を生成する。
+ *
+ * 引数   ：player - 選手情報
+ * 戻り値 ：HTMLImageElement
+ */
+function createPlayerAvatar(player) {
+
+    const image = document.createElement("img");
+
+    image.className = "player-avatar";
+    image.alt = "";
+
+    setPlayerPhoto(image, player?.photoDataUrl);
+
+    return image;
+}
+
+// ===== 個人写真編集処理 =====
+
+/**
+ * 概要   ：選手登録・編集画面の写真表示を更新する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function renderPlayerPhotoPreview() {
+
+    // 写真プレビューを更新する。
+    setPlayerPhoto(
+        photoElements.preview,
+        editingPhotoDataUrl
+    );
+
+    // 個人写真の登録状態を表示する。
+    photoElements.state.textContent =
+        editingPhotoDataUrl !== null
+            ? "個人写真あり"
+            : "個人写真未登録";
+}
+
+
+/**
+ * 概要   ：選択された個人写真を読み込む。
+ *
+ * 引数   ：file - 選択された画像ファイル
+ * 戻り値 ：Promise<void>
+ */
+async function selectPlayerPhoto(file) {
+
+    // 操作可能状態を確認する。
+    if (!isReady || isBusy || !file) {
+        return;
+    }
+
+    // 写真読み込み中は他の操作を禁止する。
+    isBusy = true;
+
+    updateControls();
+
+    try {
+
+        // 写真ファイルを読み込む。
+        editingPhotoDataUrl = await readPlayerPhoto(file);
+
+        // 写真プレビューを更新する。
+        renderPlayerPhotoPreview();
+
+        showMessage(
+            "写真を選択しました。"
+        );
+
+    } catch (error) {
+
+        // 読み込み失敗時は変更前の写真を保持する。
+        showMessage(error.message, "error");
+
+    } finally {
+
+        // 操作禁止状態を解除する。
+        isBusy = false;
+
+        updateControls();
+    }
+}
+
+
+/**
+ * 概要   ：編集中の個人写真を解除する。
+ *
+ * 引数   ：なし
+ * 戻り値 ：なし
+ */
+function removePlayerPhoto() {
+
+    if (!isReady || isBusy) {
+        return;
+    }
+
+    // 個人写真を未登録状態に戻す。
+    editingPhotoDataUrl = null;
+
+    // 汎用人物画像を表示する。
+    renderPlayerPhotoPreview();
+
+    updateControls();
+
+    showMessage("個人写真を解除しました。");
+}
 
 /* ============================================================
  * メッセージ表示処理
@@ -605,6 +783,12 @@ function resetPlayerForm() {
     // フォーム内の入力値を初期化する。
     elements.form.reset();
 
+    // 個人写真を初期化する。
+    editingPhotoDataUrl = null;
+
+    // 汎用人物画像を表示する。
+    renderPlayerPhotoPreview();
+
     // 画面表示を新規登録状態に戻す。
     elements.formTitle.textContent = "選手登録";
     elements.submit.textContent = "選手追加";
@@ -646,6 +830,12 @@ function updateControls() {
     elements.grade.disabled = locked;
     elements.submit.disabled = locked;
     elements.editCancel.disabled = locked;
+
+    // 個人写真操作ボタン制御
+    photoElements.select.disabled = locked;
+
+    photoElements.remove.disabled =
+        locked || editingPhotoDataUrl === null;
 
     // DB処理中は試合一覧への画面遷移を禁止する。
     gameElements.playerBack.disabled = isBusy;
@@ -754,8 +944,8 @@ function renderPlayers() {
             "選手が登録されていません。"
         );
 
-        // 5列分を1つのセルとして表示する。
-        cell.colSpan = 5;
+        // 6列分を1つのセルとして表示する。
+        cell.colSpan = 6;
 
         elements.list.appendChild(row);
 
@@ -773,6 +963,15 @@ function renderPlayers() {
 
         // テーブル行を生成する。
         const row = document.createElement("tr");
+
+        // 選手写真表示用セルを生成する。
+        const photoCell = document.createElement("td");
+
+        photoCell.appendChild(
+            createPlayerAvatar(player)
+        );
+
+        row.appendChild(photoCell);
 
         // 各項目を表示する。
         appendCell(row, player.number);
@@ -885,7 +1084,8 @@ function applyPlayer(event) {
                 number: number,
                 lastName: lastName,
                 firstName: firstName,
-                enrollmentYear: original.enrollmentYear
+                enrollmentYear: original.enrollmentYear,
+                photoDataUrl: editingPhotoDataUrl
             };
 
         } else {
@@ -900,7 +1100,8 @@ function applyPlayer(event) {
                 number,
                 lastName,
                 firstName,
-                Number(gradeValue)
+                Number(gradeValue),
+                editingPhotoDataUrl
             );
         }
 
@@ -1000,6 +1201,12 @@ function startPlayerEdit(number) {
 
     // 編集対象の背番号を保持する。
     editingNumber = number;
+
+    // 登録済みの個人写真を取得する。
+    editingPhotoDataUrl = player.photoDataUrl ?? null;
+
+    // 写真プレビューを更新する。
+    renderPlayerPhotoPreview();
 
     // 選手情報を入力欄に設定する。
     elements.number.value = player.number;
@@ -2181,7 +2388,8 @@ async function closePlayerMasterScreen() {
         elements.number.value !== "" ||
         elements.lastName.value !== "" ||
         elements.firstName.value !== "" ||
-        elements.grade.value !== "";
+        elements.grade.value !== "" ||
+        editingPhotoDataUrl !== null;
 
     // 選手一覧の未保存変更、または入力中の内容が
     // 存在する場合は画面遷移の確認を行う。
@@ -5021,6 +5229,42 @@ async function initialize() {
     elements.editCancel.addEventListener(
         "click",
         cancelPlayerEdit
+    );
+
+    // ===== 個人写真操作イベント登録 =====
+
+    // 写真選択ボタン押下イベント
+    photoElements.select.addEventListener(
+        "click",
+        () => {
+
+            photoElements.file.click();
+        }
+    );
+
+    // 写真ファイル選択イベント
+    photoElements.file.addEventListener(
+        "change",
+        () => {
+
+            // 選択された写真ファイルを取得する。
+            const file = photoElements.file.files[0];
+
+            // 同じ写真を再度選択できるように初期化する。
+            photoElements.file.value = "";
+
+            // 写真が選択された場合のみ読み込む。
+            if (file) {
+
+                selectPlayerPhoto(file);
+            }
+        }
+    );
+
+    // 写真削除ボタン押下イベント
+    photoElements.remove.addEventListener(
+        "click",
+        removePlayerPhoto
     );
 
     /* ========================================

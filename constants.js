@@ -19,13 +19,11 @@ export const DB_NAME = "BaseballMemberManager";
 
 // データベースバージョン
 // テーブル構成を変更する場合はバージョンを更新する。
-// 初期動作確認時のバージョンが1であるため、今回は2とする。
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 // オブジェクトストア名（DBのテーブル名に相当）
 export const STORE_PLAYERS = "Players"; // 選手マスタ
 export const STORE_GAMES = "Games";     // 試合情報
-
 
 /* ============================================================
  * 試合状態定義
@@ -41,7 +39,6 @@ export const GAME_STATUS_NAMES = Object.freeze({
     [GAME_PLAYING]: "試合中",
     [GAME_FINISHED]: "試合終了"
 });
-
 
 /* ============================================================
  * 試合種別定義

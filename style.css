@@ -404,8 +404,8 @@ button:disabled {
     }
 
 /* 氏名・簡略名・対戦相手名を左寄せとする。 */
-.player-table td:nth-child(2),
 .player-table td:nth-child(3),
+.player-table td:nth-child(4),
 .game-table td:nth-child(2) {
     text-align: left;
 }
@@ -1504,3 +1504,108 @@ button:disabled {
         margin: 0;
         accent-color: var(--color-primary);
     }
+
+/* ============================================================
+ * 選手写真登録・編集レイアウト
+ * ============================================================ */
+
+/* 写真登録領域と選手情報入力領域を横並びに配置する。 */
+.player-form-layout {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin-top: var(--spacing);
+}
+
+    /* 既存の選手情報入力領域の上余白を解除する。 */
+    .player-form-layout .player-input-area {
+        min-width: 0;
+        margin-top: 0;
+    }
+
+/* 個人写真登録・編集領域 */
+.player-photo-editor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* 写真のプレビュー表示 */
+.player-photo-preview {
+    display: block;
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    background-color: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+}
+
+/* 写真の登録状態表示 */
+.player-photo-state {
+    font-size: 12px;
+    color: #64748b;
+    text-align: center;
+}
+
+/* 写真操作ボタン配置領域 */
+.player-photo-actions {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+
+    /* 写真操作ボタンのサイズを統一する。 */
+    .player-photo-actions button {
+        width: 80px;
+        height: 34px;
+        min-height: 34px;
+        padding: 4px;
+        font-size: 13px;
+    }
+
+/* ============================================================
+ * 選手写真共通表示
+ *
+ * 選手一覧・ベンチ登録・メイン画面などで共通使用する。
+ * ============================================================ */
+
+.player-avatar {
+    display: block;
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    border-radius: var(--border-radius);
+    flex-shrink: 0;
+}
+
+/* 選手一覧内の写真を中央に配置する。 */
+.player-table td:first-child .player-avatar {
+    margin: 0 auto;
+}
+
+/* ============================================================
+ * 写真登録画面の小型端末向けレイアウト
+ * ============================================================ */
+
+@media screen and (max-width: 650px) {
+
+    /* 横幅が不足する場合は写真領域と入力領域を縦に配置する。 */
+    .player-form-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    /* 小型端末では写真の表示をコンパクトにする。 */
+    .player-photo-preview {
+        width: 80px;
+        height: 80px;
+    }
+    .player-avatar {
+        width: 36px;
+        height: 36px;
+    }
+}
+

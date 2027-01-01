@@ -540,7 +540,6 @@
             <div class="game-list-header">
                 <!-- 選手マスタ共有用操作ボタン -->
                 <div class="player-master-transfer-actions">
-                    <!-- 選手マスタのインポート -->
                     <button type="button" id="player-import-button">
                         インポート
                     </button>
@@ -566,47 +565,87 @@
                 <!-- 登録・編集状態に応じて名称を切り替える -->
                 <h3 id="player-form-title">選手登録</h3>
                 <form id="player-form">
-                    <!-- 選手情報入力領域 -->
-                    <div class="player-input-area">
-                        <!-- 背番号入力 -->
-                        <div class="input-group">
-                            <label for="player-number">
-                                背番号
-                            </label>
-                            <input type="number"
-                                   id="player-number"
-                                   min="0"
-                                   step="1"
-                                   required>
+                    <!-- ===== 選手登録入力レイアウト ===== -->
+                    <div class="player-form-layout">
+                        <!-- ===== 個人写真登録領域 ===== -->
+                        <div class="player-photo-editor">
+                            <!-- 写真のプレビュー表示 -->
+                            <img id="player-photo-preview"
+                                 class="player-photo-preview"
+                                 src="./player-default.png"
+                                 alt="選手写真">
+
+                            <!-- 個人写真の登録状態を表示する。 -->
+                            <span id="player-photo-state"
+                                  class="player-photo-state">
+                                個人写真未登録
+                            </span>
+
+                            <!-- 写真ファイル選択欄 -->
+                            <input type="file"
+                                   id="player-photo-file"
+                                   accept="image/jpeg,image/png,image/webp"
+                                   hidden>
+
+                            <!-- 写真操作ボタン -->
+                            <div class="player-photo-actions">
+
+                                <button type="button"
+                                        id="player-photo-select">
+                                    写真選択
+                                </button>
+
+                                <button type="button"
+                                        id="player-photo-remove"
+                                        class="danger-button"
+                                        disabled>
+                                    写真削除
+                                </button>
+
+                            </div>
                         </div>
-                        <!-- 苗字入力 -->
-                        <div class="input-group">
-                            <label for="player-last-name">
-                                苗字
-                            </label>
-                            <input type="text"
-                                   id="player-last-name"
-                                   required>
-                        </div>
-                        <!-- 名前入力 -->
-                        <div class="input-group">
-                            <label for="player-first-name">
-                                名前
-                            </label>
-                            <input type="text"
-                                   id="player-first-name"
-                                   required>
-                        </div>
-                        <!-- 学年選択 -->
-                        <div class="input-group">
-                            <label for="player-grade">
-                                学年
-                            </label>
-                            <!-- 学年の選択肢はJavaScriptで生成する。 -->
-                            <!-- constants.jsの学年定義を使用する。 -->
-                            <select id="player-grade"
-                                    required>
-                            </select>
+                        <!-- 選手情報入力領域 -->
+                        <div class="player-input-area">
+                            <!-- 背番号入力 -->
+                            <div class="input-group">
+                                <label for="player-number">
+                                    背番号
+                                </label>
+                                <input type="number"
+                                       id="player-number"
+                                       min="0"
+                                       step="1"
+                                       required>
+                            </div>
+                            <!-- 苗字入力 -->
+                            <div class="input-group">
+                                <label for="player-last-name">
+                                    苗字
+                                </label>
+                                <input type="text"
+                                       id="player-last-name"
+                                       required>
+                            </div>
+                            <!-- 名前入力 -->
+                            <div class="input-group">
+                                <label for="player-first-name">
+                                    名前
+                                </label>
+                                <input type="text"
+                                       id="player-first-name"
+                                       required>
+                            </div>
+                            <!-- 学年選択 -->
+                            <div class="input-group">
+                                <label for="player-grade">
+                                    学年
+                                </label>
+                                <!-- 学年の選択肢はJavaScriptで生成する。 -->
+                                <!-- constants.jsの学年定義を使用する。 -->
+                                <select id="player-grade"
+                                        required>
+                                </select>
+                            </div>
                         </div>
                     </div>
                     <!-- 選手登録・編集操作ボタン -->
@@ -640,6 +679,7 @@
                         <!-- テーブルヘッダー -->
                         <thead>
                             <tr>
+                                <th>写真</th>
                                 <th>背番号</th>
                                 <th>氏名</th>
                                 <th>簡略名</th>

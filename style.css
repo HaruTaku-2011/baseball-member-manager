@@ -1042,34 +1042,69 @@ button:disabled {
         background-color: rgba(0, 0, 0, 0.45);
     }
 
-/* ============================================================
- * ベンチ登録・学年絞り込み領域
- * ============================================================ */
+/* ===== ベンチ登録ダイアログ ===== */
+
+#game-bench-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow: hidden;
+}
+
+/* 選手一覧以外の領域は縮小しない。 */
+#game-bench-dialog > :not(.bench-register-list) {
+    flex-shrink: 0;
+}
+
+/* ダイアログ見出し */
+#game-bench-dialog-title {
+    margin-bottom: 0;
+}
+
+    #game-bench-dialog-title:focus {
+        outline: none;
+    }
+
+
+/* ===== 対象学年絞り込み領域 ===== */
+
 .bench-filter-area {
-    padding: 12px;
-    margin-bottom: 16px;
+    padding: 10px;
+    margin-bottom: 0;
     background-color: var(--color-background);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);
 }
-    .bench-filter-area h3 {
-        margin-bottom: 10px;
-    }
 
-
-/* 学年別チェックボックス配置 */
-.bench-grade-filter {
+/* 対象学年見出しと操作ボタンを横並びにする。 */
+.bench-filter-header {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
+    margin-bottom: 8px;
 }
+
+/* 学年別チェックボックスを8列で表示する。 */
+.bench-grade-filter {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+}
+
     /* 学年選択項目 */
     .bench-grade-filter label {
         display: flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
+        gap: 4px;
         min-height: 36px;
-        padding: 4px 8px;
+        padding: 4px;
+        font-size: 14px;
+        white-space: nowrap;
         background-color: var(--color-panel);
         border: 1px solid var(--color-border);
         border-radius: var(--border-radius);
@@ -1077,70 +1112,90 @@ button:disabled {
         user-select: none;
     }
 
- /* ============================================================
- * チェックボックス共通設定
- *
- * 通常の入力欄に設定されているwidthやmin-heightを
- * 上書きし、チェックボックス専用のサイズとする。
- * ============================================================ */
+
+    /* ===== チェックボックス共通設定 ===== */
+
     .bench-grade-filter input[type="checkbox"],
     .bench-register-list input[type="checkbox"] {
         width: 20px;
         height: 20px;
         min-height: 0;
         margin: 0;
-        /* 横幅が不足しても縮小しない。 */
+        padding: 0;
         flex-shrink: 0;
-        /* チェック時の色を設定する。 */
         accent-color: var(--color-primary);
         cursor: pointer;
     }
 
-/* ============================================================
- * ベンチ登録選手一覧
- * ============================================================ */
+
+/* ===== 参加選手選択ヘッダー ===== */
+
+.bench-player-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bench-player-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#game-bench-selected-count {
+    color: var(--color-primary);
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* ===== ベンチ登録選手一覧 ===== */
+
 .bench-register-list {
     display: grid;
-    /* 選手情報を2列で表示する。 */
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
     gap: 6px;
-    /*
-     * 選手数が多い場合は一覧内をスクロールする。
-     * 登録確定ボタンが画面外に出ることを抑制する。
-     */
-    max-height: 45vh;
+    /* 画面の高さに応じて一覧部分のみ縮小する。 */
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 2px;
 }
 
-/* ============================================================
- * ベンチ登録選手選択項目
- * ============================================================ */
+
+/* ===== ベンチ登録選手選択項目 ===== */
+
 .bench-register-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     min-height: 50px;
-    padding: 8px;
+    padding: 4px 6px;
     background-color: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);
     cursor: pointer;
     user-select: none;
 }
+
     /* 選手が選択されている場合 */
     .bench-register-item:has(input:checked) {
         background-color: #eff6ff;
         border-color: var(--color-primary);
     }
 
-/* ============================================================
- * ベンチ登録選手情報表示
- * ============================================================ */
+
+/* ===== ベンチ登録選手情報表示 ===== */
 
 /* 背番号表示 */
 .bench-register-number {
-    min-width: 2.5em;
+    min-width: 2em;
+    flex-shrink: 0;
     font-weight: bold;
     text-align: center;
 }
@@ -1149,6 +1204,7 @@ button:disabled {
 .bench-register-player-info {
     display: flex;
     flex-direction: column;
+    flex: 1;
     min-width: 0;
     gap: 2px;
 }
@@ -1166,35 +1222,64 @@ button:disabled {
     color: #64748b;
 }
 
-/* ============================================================
- * ベンチ登録選択人数表示
- * ============================================================ */
-#game-bench-selected-count {
-    color: var(--color-primary);
-    font-weight: bold;
+/* 選手写真 */
+.bench-register-avatar {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    object-fit: contain;
 }
 
-/* ============================================================
- * 小型画面向け設定
- * ============================================================ */
+
+/* ===== ベンチ登録メッセージ表示領域 ===== */
+
+#game-bench-register-status {
+    min-height: 0;
+}
+
+    /* メッセージが存在しない場合は余白を設けない。 */
+    #game-bench-register-status:empty {
+        display: none;
+    }
+
+
+/* ===== ベンチ登録操作ボタン ===== */
+
+#game-bench-dialog > .button-area {
+    margin-top: 0;
+}
+
+    #game-bench-dialog > .button-area button {
+        width: 120px;
+    }
+
+
+/* ===== 小型画面向け設定 ===== */
+
+@media screen and (max-width: 720px) {
+
+    .bench-grade-filter {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .bench-register-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media screen and (max-width: 650px) {
 
     .game-dialog {
         padding: 12px;
     }
 
-    .bench-grade-filter {
-        gap: 4px;
-    }
-
-    .bench-register-item {
-        gap: 6px;
-        min-height: 44px;
-        padding: 6px;
-    }
-
     .bench-register-player-name {
         font-size: 13px;
+    }
+
+    .bench-register-avatar {
+        width: 36px;
+        height: 36px;
     }
 }
 
@@ -1206,22 +1291,21 @@ button:disabled {
     }
 }
 
-/* ========================================
-   ベンチ登録画面：学年一括操作ボタン
-   ======================================== */
+/* ===== ベンチ登録画面：一括操作ボタン ===== */
 
-/* 一括操作ボタンを横並びで右側に配置する */
 .game-bench-grade-actions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 6px;
 }
-    /* 一括操作ボタンのサイズを調整する */
-    .game-bench-grade-actions button {
-        padding: 6px 12px;
-        font-size: 13px;
+    /* 学年・参加選手の一括操作ボタンのサイズを統一する。 */
+    .game-bench-grade-actions button,
+    .bench-player-actions button {
         min-height: 32px;
+        padding: 6px 10px;
+        font-size: 13px;
+        white-space: nowrap;
     }
 
 /* ========================================

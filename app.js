@@ -512,6 +512,14 @@ const benchElements = {
     selectedCount:
         document.getElementById("game-bench-selected-count"),
 
+    // 参加選手の一括チェックボタン
+    playerSelectAll:
+        document.getElementById("game-bench-player-select-all"),
+
+    // 参加選手の一括チェック解除ボタン
+    playerClearAll:
+        document.getElementById("game-bench-player-clear-all"),
+
     // メッセージ表示領域
     status:
         document.getElementById("game-bench-register-status"),
@@ -2671,6 +2679,16 @@ function registerGameEvents() {
         setAllBenchGradeFilters(false);
     });
 
+    // 参加選手の全チェックボタン押下イベント
+    benchElements.playerSelectAll.addEventListener("click", () => {
+        setAllBenchPlayers(true);
+    });
+
+    // 参加選手の全チェック解除ボタン押下イベント
+    benchElements.playerClearAll.addEventListener("click", () => {
+        setAllBenchPlayers(false);
+    });
+
     /* ========================================
        試合状態変更イベント
        ======================================== */
@@ -4794,6 +4812,55 @@ function setAllBenchGradeFilters(checked) {
 }
 
 /**
+ * 概要   ：表示対象選手の選択状態を一括変更する。
+ *
+ * 引数   ：checked - true：全選択、false：全解除
+ * 戻り値 ：なし
+ *
+ * 備考   ：非表示の選手の選択状態は変更しない。
+ */
+function setAllBenchPlayers(checked) {
+
+    // 操作可能状態を確認する。
+    if (isGameBusy || !benchElements.dialog.open) {
+        return;
+    }
+
+    // 表示対象学年を取得する。
+    const checkedGrades =
+        benchElements.gradeFilter.querySelectorAll(
+            "input:checked"
+        );
+
+    const visibleGrades = new Set(
+        Array.from(
+            checkedGrades,
+            (checkbox) => checkbox.value
+        )
+    );
+
+    // 表示対象選手のみ選択状態を変更する。
+    for (const player of savedPlayers) {
+
+        if (!visibleGrades.has(getGradeName(player))) {
+            continue;
+        }
+
+        if (checked) {
+
+            benchSelectedNumbers.add(player.number);
+
+        } else {
+
+            benchSelectedNumbers.delete(player.number);
+        }
+    }
+
+    // 選手一覧及び選択人数を更新する。
+    renderBenchRegisterList();
+}
+
+/**
  * 概要   ：ベンチ登録画面の学年別チェックボックスを
  *          生成する。
  *
@@ -5044,6 +5111,13 @@ function renderBenchRegisterList() {
         // 氏名・学年表示領域を追加する。
         label.appendChild(playerInfo);
 
+        // 選手写真を追加する。
+        const avatar = createPlayerAvatar(player);
+
+        avatar.classList.add("bench-register-avatar");
+
+        label.appendChild(avatar);
+
         // 選手一覧へ追加する。
         benchElements.list.appendChild(label);
     }
@@ -5068,6 +5142,10 @@ function updateBenchRegisterControls() {
     // 保存処理中は学年の一括操作を禁止する。
     benchElements.gradeSelectAll.disabled = isGameBusy;
     benchElements.gradeClearAll.disabled = isGameBusy;
+
+    // 保存処理中は参加選手の一括操作を禁止する。
+    benchElements.playerSelectAll.disabled = isGameBusy;
+    benchElements.playerClearAll.disabled = isGameBusy;
 
     // 登録確定およびキャンセルボタン制御
     benchElements.submit.disabled = isGameBusy;

@@ -211,40 +211,64 @@
             <dialog id="game-bench-dialog"
                     class="game-dialog"
                     aria-labelledby="game-bench-dialog-title">
+
                 <!-- ダイアログ見出し -->
-                <h2 id="game-bench-dialog-title">
+                <h2 id="game-bench-dialog-title"
+                    tabindex="-1"
+                    autofocus>
                     ベンチ登録・編集
                 </h2>
+
                 <!-- ===== 対象学年絞り込み領域 ===== -->
                 <div class="bench-filter-area">
-                    <h3>対象学年</h3>
-                    <!-- 学年別チェックボックスをJavaScriptで生成する。 -->
-                    <!-- 対象学年の一括選択・解除ボタン -->
-                    <div class="game-bench-grade-actions">
-                        <!-- 全学年のチェックボックスを選択する -->
-                        <button type="button" id="game-bench-grade-select-all">
-                            全てチェック
-                        </button>
-                        <!-- 全学年のチェックボックスの選択を解除する -->
-                        <button type="button" id="game-bench-grade-clear-all">
-                            全て解除
-                        </button>
+
+                    <!-- 対象学年見出し・一括操作ボタン -->
+                    <div class="bench-filter-header">
+                        <h3>対象学年</h3>
+
+                        <div class="game-bench-grade-actions">
+                            <button type="button"
+                                    id="game-bench-grade-select-all">
+                                全てチェック
+                            </button>
+
+                            <button type="button"
+                                    id="game-bench-grade-clear-all">
+                                全て解除
+                            </button>
+                        </div>
                     </div>
+
+                    <!-- 学年別チェックボックス表示領域 -->
                     <div id="game-bench-grade-filter"
                          class="bench-grade-filter">
                     </div>
                 </div>
 
                 <!-- ===== 参加選手選択領域 ===== -->
-                <div class="section-header">
+                <div class="bench-player-header">
                     <h3>参加選手選択</h3>
-                    <!-- 選択中の選手数を表示する。 -->
-                    <span id="game-bench-selected-count">
-                        選択中：0人
-                    </span>
+
+                    <!-- 参加選手の一括操作・選択人数表示 -->
+                    <div class="bench-player-actions">
+
+                        <button type="button"
+                                id="game-bench-player-select-all">
+                            全てチェック
+                        </button>
+
+                        <button type="button"
+                                id="game-bench-player-clear-all">
+                            全て解除
+                        </button>
+
+                        <span id="game-bench-selected-count">
+                            選択中：0人
+                        </span>
+                    </div>
                 </div>
 
-                <!-- 選手マスタから選手情報を取得し、選択用チェックボックスを生成する。 -->
+                <!-- 参加選手一覧表示領域 -->
                 <!-- 学年フィルタで非表示となった選手も選択状態は保持する。 -->
                 <div id="game-bench-register-list"
                      class="bench-register-list">
@@ -258,11 +282,13 @@
 
                 <!-- ===== ベンチ登録操作ボタン ===== -->
                 <div class="button-area">
+
                     <!-- 編集内容を破棄して閉じる。 -->
                     <button type="button"
                             id="game-bench-register-cancel">
                         キャンセル
                     </button>
+
                     <!-- 編集内容を試合情報に保存する。 -->
                     <button type="button"
                             id="game-bench-register-submit"

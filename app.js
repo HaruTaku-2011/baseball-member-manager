@@ -2991,9 +2991,17 @@ function renderMainOrder() {
 
         const battingOrder = document.createElement("span");
 
+        battingOrder.className = "game-order-number";
         battingOrder.textContent = `${index + 1}番`;
 
         button.appendChild(battingOrder);
+
+        // 選手写真表示領域を生成する。
+        const photo = document.createElement("span");
+
+        photo.className = "game-order-photo";
+
+        button.appendChild(photo);
 
 
         /* ----------------------------------------------------
@@ -3001,6 +3009,8 @@ function renderMainOrder() {
          * ---------------------------------------------------- */
 
         const playerName = document.createElement("span");
+
+        playerName.className = "game-order-player-name";
 
         if (item.number === null) {
 
@@ -3017,6 +3027,12 @@ function renderMainOrder() {
                 item.number
             );
 
+            // 選手写真を表示する。
+            photo.appendChild(
+                createPlayerAvatar(player)
+            );
+
+            // 背番号・選手氏名を表示する。
             playerName.textContent =
                 `${item.number} ${getFullName(player)}`;
         }
@@ -3485,6 +3501,22 @@ function renderMainField() {
     // 既存の守備位置表示を全て削除する。
     mainElements.fieldPositions.replaceChildren();
 
+    // 試合前の場合はグラウンド上に状態を表示する。
+    if (currentGame.status === GAME_PREPARING) {
+
+        const preparingMessage =
+            document.createElement("div");
+
+        preparingMessage.className =
+            "game-field-preparing-message";
+
+        preparingMessage.textContent = "試合前";
+
+        mainElements.fieldPositions.appendChild(
+            preparingMessage
+        );
+    }
+
     // 現在のオーダー情報を取得する。
     const order = currentGame.temporaryOrder;
 
@@ -3604,8 +3636,24 @@ function renderMainBench() {
             (player) => !activeNumbers.has(player.number)
         );
 
-    // 背番号の昇順に整列する。
-    benchPlayers.sort((a, b) => a.number - b.number);
+    // 再出場可否に応じてベンチ選手を整列する。
+    benchPlayers.sort((a, b) => {
+
+        // 再出場不可の場合は出場済み選手を後方に配置する。
+        if (!currentGame.allowReentry) {
+
+            const playedDifference =
+                Number(Boolean(a.hasPlayed)) -
+                Number(Boolean(b.hasPlayed));
+
+            if (playedDifference !== 0) {
+                return playedDifference;
+            }
+        }
+
+        // 同一グループ内は背番号の昇順とする。
+        return a.number - b.number;
+    });
 
     // ベンチ選手数を表示する。
     mainElements.benchCount.textContent = `${benchPlayers.length}人`;
@@ -3650,8 +3698,22 @@ function renderMainBench() {
         button.dataset.number =
             String(benchPlayer.number);
 
-        button.textContent =
+        // 選手写真を表示する。
+        const avatar = createPlayerAvatar(player);
+
+        avatar.classList.add("game-bench-avatar");
+
+        button.appendChild(avatar);
+
+        // 背番号・選手氏名を表示する。
+        const playerName = document.createElement("span");
+
+        playerName.className = "game-bench-player-name";
+
+        playerName.textContent =
             `${benchPlayer.number} ${getFullName(player)}`;
+
+        button.appendChild(playerName);
 
         // ベンチ選手ボタンの選択状態と操作可否を設定する。
         configureOrderSelectionButton(
@@ -3674,7 +3736,7 @@ function renderMainBench() {
             // 出場済みと表示する。
             if (registeredPlayer?.hasPlayed) {
 
-                button.append("（出場済）");
+                playerName.append("（出場済）");
             }
             // 代打予約中のベンチ選手か確認する。
             const isReserved =
@@ -3686,7 +3748,7 @@ function renderMainBench() {
             // 代打予約中の場合は予約状態を表示する。
             if (isReserved) {
 
-                button.append("（予約中）");
+                playerName.append("（予約中）");
             }
         }
 

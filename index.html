@@ -376,13 +376,16 @@
                 <!-- ===== 守備位置表示領域 ===== -->
                 <div class="game-field-panel">
                     <h3>守備位置</h3>
-                    <!-- ===== グラウンド背景表示領域 ===== -->
-                    <!-- 背景画像はCSSで設定する。             -->
-                    <!-- 将来的に設定画面から変更可能とする。  -->
-                    <div class="game-field">
-                        <!-- 9つの守備位置をJavaScriptで生成し、グラウンド背景上に配置する。 -->
-                        <div id="game-field-positions"
-                             class="game-field-positions">
+                    <!-- ===== グラウンド表示サイズ調整領域 ===== -->
+                    <div class="game-field-stage">
+
+                        <!-- グラウンド背景表示領域 -->
+                        <div class="game-field">
+
+                            <!-- 守備位置表示領域 -->
+                            <div id="game-field-positions"
+                                 class="game-field-positions">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -401,34 +404,38 @@
                 </div>
             </div>
 
-            <!-- ===== メッセージ表示領域 ===== -->
-            <div id="game-main-message"
-                 class="status-message"
-                 role="status">
-            </div>
+            <!-- ===== 試合メイン画面フッター ===== -->
+            <div class="game-main-footer">
 
-            <!-- ===== 選手交代関連操作領域 ===== -->
-            <div class="game-substitution-actions">
-                <!-- 交代内容確認画面を表示する。-->
-                <!-- 代編集中は編集中マークを表示する。 -->
-                <button type="button"
-                        id="game-substitution"
-                        class="primary-button"
-                        disabled>
-                    交代
-                    <span id="game-substitution-mark"
-                          class="editing-mark"
-                          hidden>
-                        編集中
-                    </span>
-                </button>
+                <!-- メッセージ表示領域 -->
+                <div id="game-main-message"
+                     class="status-message"
+                     role="status">
+                </div>
 
-                <!-- 確定済み交代履歴を表示する -->
-                <button type="button"
-                        id="game-substitution-history"
-                        disabled>
-                    交代履歴
-                </button>
+                <!-- 選手交代関連操作領域 -->
+                <div class="game-substitution-actions">
+
+                    <!-- 交代内容確認画面を表示する。 -->
+                    <button type="button"
+                            id="game-substitution"
+                            class="primary-button"
+                            disabled>
+                        交代
+                        <span id="game-substitution-mark"
+                              class="editing-mark"
+                              hidden>
+                            編集中
+                        </span>
+                    </button>
+
+                    <!-- 確定済み交代履歴を表示する。 -->
+                    <button type="button"
+                            id="game-substitution-history"
+                            disabled>
+                        交代履歴
+                    </button>
+                </div>
             </div>
         </section>
 

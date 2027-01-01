@@ -1693,3 +1693,278 @@ button:disabled {
     }
 }
 
+/* ===== 試合メイン画面レイアウト最適化 ===== */
+
+#game-main-screen:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ヘッダー下部の余白を縮小する。 */
+#game-main-screen .game-main-header {
+    margin-bottom: 0;
+}
+
+
+/* ===== オーダー選手表示 ===== */
+
+#game-main-screen .game-order-item {
+    grid-template-columns: 2em 30px minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 4px;
+}
+
+/* 打順は必ず1行で表示する。 */
+.game-order-number {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* 選手写真表示領域 */
+.game-order-photo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+}
+
+    .game-order-photo .player-avatar {
+        width: 30px;
+        height: 30px;
+        object-fit: contain;
+    }
+
+/* 選手氏名表示領域 */
+.game-order-player-name {
+    min-width: 0;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+/* 代打予約中は氏名表示領域を優先する。 */
+#game-main-screen .game-order-reserved-row .game-order-item {
+    grid-template-columns: 2em minmax(0, 1fr) auto;
+}
+
+.game-order-reserved-row .game-order-photo {
+    display: none;
+}
+
+
+/* ===== グラウンド表示領域 ===== */
+
+.game-field-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 試合前状態表示 */
+.game-field-preparing-message {
+    position: absolute;
+    left: 50%;
+    top: 76%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    padding: 8px 24px;
+    background-color: rgba(30, 41, 59, 0.85);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 8px;
+    font-size: clamp(16px, 2vw, 24px);
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+
+/* ===== ベンチ選手表示 ===== */
+
+#game-main-screen .game-bench-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 4px 6px;
+}
+
+/* ベンチ選手写真 */
+.game-bench-avatar {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+/* ベンチ選手氏名 */
+.game-bench-player-name {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+
+/* ===== 試合メイン画面フッター ===== */
+
+.game-main-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* メッセージ表示領域を左側に配置する。 */
+#game-main-message {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+
+/* 交代操作ボタンを右側に配置する。 */
+.game-main-footer .game-substitution-actions {
+    flex-shrink: 0;
+    padding-top: 0;
+    margin-left: auto;
+}
+
+    .game-main-footer .game-substitution-actions button {
+        width: 110px;
+    }
+
+
+/* ===== PC・iPad横画面向け1画面完結設定 ===== */
+
+@media screen and (min-width: 851px) and (min-height: 600px) and (orientation: landscape) {
+
+    /* 試合メイン画面表示中のみ画面の高さを固定する。 */
+    .main-container:has(> #game-main-screen:not([hidden])) {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    /* 画面内の使用可能領域を全て使用する。 */
+    #game-main-screen:not([hidden]) {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    /* 上下の操作領域は縮小しない。 */
+    #game-main-screen .game-main-header,
+    #game-main-screen .game-main-footer {
+        flex-shrink: 0;
+    }
+
+    /* オーダー・守備位置・ベンチ表示領域 */
+    #game-main-screen .game-main-layout {
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr) minmax(190px, 0.95fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    /* 各パネルを使用可能な高さに収める。 */
+    #game-main-screen .game-order-panel,
+    #game-main-screen .game-field-panel,
+    #game-main-screen .game-bench-panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: 8px;
+    }
+
+        /* パネル見出しは縮小しない。 */
+        #game-main-screen .game-order-panel h3,
+        #game-main-screen .game-field-panel h3,
+        #game-main-screen .game-bench-panel .section-header {
+            flex-shrink: 0;
+        }
+
+
+    /* ===== オーダー9人を画面内に収める ===== */
+
+    #game-order-list {
+        flex: 1;
+        min-height: 0;
+        max-height: 450px;
+        display: grid;
+        grid-template-rows: repeat(9, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    #game-main-screen .game-order-item {
+        height: 100%;
+        min-height: 0;
+    }
+
+    #game-main-screen .game-order-reserved-row {
+        min-height: 0;
+    }
+
+    #game-main-screen .game-pinch-hit-reservation {
+        min-height: 0;
+        padding: 2px 4px;
+    }
+
+
+    /* ===== グラウンドサイズ自動調整 ===== */
+
+    .game-field-stage {
+        flex: 1 1 0;
+        container-type: size;
+    }
+
+    /* 縦横のうち狭い方に合わせて正方形を維持する。 */
+    #game-main-screen .game-field {
+        flex-shrink: 0;
+        width: min(100%, calc(100vh - 170px), 620px);
+        width: min(100cqw, 100cqh, 620px);
+        max-width: 100%;
+        margin: 0;
+        aspect-ratio: 1 / 1;
+    }
+
+
+    /* ===== ベンチ一覧のみスクロール ===== */
+
+    #game-main-screen #game-bench-list {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+
+/* ===== 小型画面向け写真表示調整 ===== */
+
+@media screen and (max-width: 850px) {
+
+    /* 狭い画面ではオーダーの氏名表示を優先する。 */
+    #game-main-screen .game-order-item {
+        grid-template-columns: 2em minmax(0, 1fr) auto;
+    }
+
+    .game-order-photo {
+        display: none;
+    }
+
+    .game-bench-avatar {
+        width: 24px;
+        height: 24px;
+    }
+}
+

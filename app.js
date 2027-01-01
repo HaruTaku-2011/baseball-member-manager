@@ -1100,6 +1100,28 @@ function removePlayer(number) {
         return;
     }
 
+    // 削除対象となる選手情報を取得する。
+    const targetPlayer = workingPlayers.find(
+        (player) => player.number === number
+    );
+
+    // 削除対象の選手が存在しない場合は処理を終了する。
+    if (!targetPlayer) {
+        return;
+    }
+
+    // 誤操作による選手削除を防止するため、実行確認を行う。
+    const result = window.confirm(
+        `背番号 ${targetPlayer.number}\n` +
+        `${targetPlayer.lastName} ${targetPlayer.firstName}\n\n` +
+        "この選手を削除しますか？"
+    );
+
+    // キャンセルされた場合は選手情報を変更しない。
+    if (!result) {
+        return;
+    }
+
     // 指定された背番号以外の選手で配列を再生成する。
     workingPlayers = workingPlayers.filter(
         (player) => player.number !== number

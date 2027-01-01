@@ -229,12 +229,20 @@ textarea {
     background-repeat: no-repeat;
 }
 
-/* 入力欄にフォーカスがある場合 */
-input:focus,
-select:focus,
-textarea:focus {
+/* キーボード操作など、フォーカス表示が必要な場合 */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 1px;
+}
+
+/* タッチ・マウス操作時の不要なフォーカス枠を非表示とする。 */
+/* キーボード操作時のフォーカス表示は維持する。 */
+input[type="checkbox"]:focus:not(:focus-visible),
+.game-dialog button:focus:not(:focus-visible) {
+    outline: none;
 }
 
 /* 入力欄が無効の場合 */
@@ -1480,11 +1488,14 @@ button:disabled {
     font-size: 16px;
     cursor: pointer;
 }
-
-    /* チェックボックスのサイズを調整する */
+    /* チェックボックスのサイズを調整する。 */
     .game-settings-item input[type="checkbox"] {
         width: 22px;
         height: 22px;
+        /* 通常入力欄の共通高さ設定を解除する。 */
+        min-height: 0;
+        padding: 0;
         flex-shrink: 0;
         margin: 0;
+        accent-color: var(--color-primary);
     }
